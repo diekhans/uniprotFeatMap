@@ -2,6 +2,7 @@
 
 import sys
 import os.path as osp
+import argparse
 from pycbio.sys import fileOps, cli
 from pycbio.sys.symEnum import SymEnum, auto
 
@@ -27,14 +28,14 @@ def parseArgs():
     per column of associated data.
     """
 
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("what", type=What,
                         help="""data requested (input)""")
     parser.add_argument("uniprotMetaTsv",
                         help="""Uniprot metadata in TSV format (input)""")
     parser.add_argument("uniprotInfoTsv",
                         help="""Log file of issues that happened (output)""")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 BASE_COLS = ("acc", "mainIsoAcc", "taxonId")
 

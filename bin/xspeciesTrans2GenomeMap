@@ -2,6 +2,7 @@
 
 import os.path as osp
 import sys
+import argparse
 import pipettor
 from pycbio.sys import cli
 
@@ -16,7 +17,7 @@ def parseArgs():
     desc = """Create cross-species source mRNA to target genome transmap alignments.
     """
 
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("srcTrans2GenomePsl",
                         help="""source mRNA alignments""")
     parser.add_argument("srcTransFa",
@@ -27,7 +28,7 @@ def parseArgs():
                         help="""target genome 2bit""")
     parser.add_argument("srcTrans2TargetGenomePsl",
                         help="""alignment source mRNAs to target """)
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 
 def transMapPipeline(srcTrans2GenomePslFile, srcTransFa, src2TargetChains,

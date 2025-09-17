@@ -3,6 +3,7 @@
 # import os
 import os.path as osp
 import sys
+import argparse
 from dataclasses import dataclass
 from pycbio.sys import cli, fileOps
 from pycbio.hgdata.coords import Coords
@@ -21,7 +22,7 @@ def parseArgs():
     desc = """Compare Uniprot map annotations to IntrproScan generate annotations.
     """
 
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--major-disrupt-threshold", type=float, default=0.02,
                         help="""fraction of bases of an annotation insert of deleted "
                         "that is considered a major disruption""")
@@ -48,7 +49,7 @@ def parseArgs():
                         """with the same accession from different analysis may overlap.""")
     parser.add_argument("analysisReportTsv",
                         help="""Analysis report (output)""")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 ###
 # basic stuff

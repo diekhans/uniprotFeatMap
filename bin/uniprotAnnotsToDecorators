@@ -46,7 +46,7 @@ def parseArgs():
     to a decorator BED file in uniprotDecoration.as format.  Possibly filtering
     the results.
     """
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--help-colors", action=HelpColors, nargs=0,
                         help="""Show description of colors used, mostly for producing documentation""")
     parser.add_argument("--nprocs", type=int, default=1,
@@ -68,7 +68,7 @@ def parseArgs():
                         help="""association of annotations to mapped transcripts (input)""")
     parser.add_argument("annotDecoratorBed",
                         help="""annotation decorator BED file (output)""")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 ##
 # shortFeatType to not include in track.

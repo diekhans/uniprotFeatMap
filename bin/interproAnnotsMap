@@ -2,6 +2,7 @@
 
 import sys
 import os.path as osp
+import argparse
 import pipettor
 from pycbio.sys import fileOps, cli
 
@@ -28,7 +29,7 @@ def parseArgs():
     This maybe also be used to project the mappings to another species by providing
     transcript to transcript alignments.
     """
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--annot2TransPsl",
                         help="""PSL alignments of interproscan  annotations to transcripts, with protein in codon coordinates. (output)""")
     parser.add_argument("--interPrefix",
@@ -43,7 +44,7 @@ def parseArgs():
                         help="""InterProScan annotations mapped to the genome (output)""")
     parser.add_argument("annot2GenomeRefTsv",
                         help="""Association of annotations to mapped transcripts (output)""")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 def createAnnotPsl(annot):
     # qName will have the annotMapId in the form

@@ -2,6 +2,7 @@
 
 import sys
 import os.path as osp
+import argparse
 import pipettor
 from pycbio.sys import fileOps, cli
 from pycbio.hgdata.psl import Psl, PslBlock, PslReader
@@ -33,7 +34,7 @@ def parseArgs():
     to other transcript isoforms using the genomic coordinates. Output alignments
     in codon coordinates rather than AA (3x AA base position). """
 
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--interPrefix",
                         help="""save the intermediate files to names starting with ${iterPrefix}.${name}""")
     cliAddGeneSetParameters(parser, inclMetadata=True, inclTransGenomePsl=True, inclTransGenomeGp=True)
@@ -45,7 +46,7 @@ def parseArgs():
                         help="""alignments of protein's CDS to paired transcript, in CDS codon coordinates (output)""")
     parser.add_argument("problemLogTsv",
                         help="""Log file of issues that happened (output)""")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 ##
 # data loading and filtering

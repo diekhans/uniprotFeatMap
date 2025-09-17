@@ -4,6 +4,7 @@ import sys
 import os.path as osp
 import re
 import functools
+import argparse
 from pycbio.sys import cli
 
 sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
@@ -20,7 +21,7 @@ def parseArgs():
     failure is connect and jobs finished, touch ${workdir}/aligns.done and
     rerun this program.
     """
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--algo", choices=("blast", "blat"), default="blat",
                         help="alignment algorithm")
     parser.add_argument("uniprotMetaTsv",
@@ -33,7 +34,7 @@ def parseArgs():
                         help="""alignments of UniProt proteins to their canonical transcripts, sorted by transcript (output)""")
     parser.add_argument("workDir",
                         help="temporary directory used by parasol run")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 def queryFaEditFilter(faRec):
     """Select canonical isoform records.  They which have headers like

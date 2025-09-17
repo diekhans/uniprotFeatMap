@@ -2,6 +2,7 @@
 
 import sys
 import os.path as osp
+import argparse
 import functools
 from pycbio.sys import cli
 
@@ -24,7 +25,7 @@ def parseArgs():
     failure is connect and jobs finished, touch ${workdir}/aligns.done and
     rerun this program.
     """
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--algo", choices=("blast", "blat"), default="blat",
                         help="alignment algorithm")
     cliAddGeneSetParameters(parser, inclMetadata=True, inclTransFa=True)
@@ -34,7 +35,7 @@ def parseArgs():
                         help="""alignments of proteins to their transcripts, sorted by transcript (output)""")
     parser.add_argument("workDir",
                         help="temporary directory used by parasol run")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 def queryFaEditFilter(geneSet, faRec):
     updateCompoundFastaHeader(faRec)

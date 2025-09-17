@@ -2,6 +2,7 @@
 
 import sys
 import os.path as osp
+import argparse
 from collections import defaultdict
 import pipettor
 from pycbio.tsv import TsvReader, strOrNoneType
@@ -16,14 +17,14 @@ def parseArgs():
     xspeciesTrans2TransMap.  For transMapped alignments, it Keeps most similar match where source GENCODE
     matches CAT
     """
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("src2TargetTransPsl",
                         help="""alignments of source to target transcripts """)
     parser.add_argument("targetCatBigBed",
                         help="""target genome CAT bigBed, to obtain metadata """)
     parser.add_argument("src2TargetMatchedPsl",
                         help="""filtered PSL""")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 
 def loadCatSource(targetCatBigBed):

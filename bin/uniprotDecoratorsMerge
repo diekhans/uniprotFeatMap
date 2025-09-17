@@ -2,6 +2,7 @@
 
 import sys
 import os.path as osp
+import argparse
 import pipettor
 from pycbio.sys import fileOps, cli
 
@@ -12,12 +13,12 @@ def parseArgs():
     desc = """
     Merge sorted UniProt decorator BEDs.
     """
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--outBed", default="/dev/stdout",
                         help="""merged BED file; that is sorted in genome order sorted (output)""")
     parser.add_argument("inputBeds", nargs="+",
                         help="BED files merge; each must be already be sorted in genome order (input)")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 def uniprotDecoratorsMerge(opts, inputBeds, outBed):
     with fileOps.AtomicFileCreate(outBed) as tmpDecoBed:

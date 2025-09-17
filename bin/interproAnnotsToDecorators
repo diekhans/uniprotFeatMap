@@ -3,6 +3,7 @@
 import sys
 import os.path as osp
 import multiprocessing as mp
+import argparse
 from pycbio.sys import fileOps, cli
 from pycbio.hgdata.decoration import BedBlock
 
@@ -21,7 +22,7 @@ def parseArgs():
     to a decorator BED file in interproDecoration.as format.  Possibly filtering
     the results.
     """
-    parser = cli.ArgumentParserExtras(description=desc)
+    parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--nprocs", type=int, default=1,
                         help="""number of processers to use""")
     parser.add_argument("--featTypesTsv",
@@ -37,7 +38,7 @@ def parseArgs():
                         help="""association of annotations to mapped transcripts (input)""")
     parser.add_argument("annotDecoratorBed",
                         help="""annotation decorator BED file (output)""")
-    return parser.parse_opts_args()
+    return cli.parseOptsArgsWithLogging(parser)
 
 def includeAnnot(annot):
     "filter for desired annotations"
