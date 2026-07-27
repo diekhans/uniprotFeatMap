@@ -5,7 +5,7 @@ import os.path as osp
 import argparse
 import pipettor
 from pycbio.sys import fileOps, cli
-from pycbio.hgdata.psl import Psl, PslBlock, PslReader
+from pycbio.hgdata.psl import Psl, PslReader
 
 sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
 from uniprotmap import dropVersion, TmpOrSaveFile, cleanTmpFiles
@@ -65,18 +65,19 @@ def writePsls(psls, pslFile):
 # build PSL with UTR unaligned
 ##
 def _makeCdsPslBlock(gp, blk):
+    "returns (qStart, tStart, size) trimmed to the CDS, None if block is entirely UTR"
     tStart = max(gp.cdsStart, blk.tStart)
     size = min(gp.cdsEnd, blk.tEnd) - tStart
     if size <= 0:
         return None
     qStart = blk.qStart + (tStart - blk.tStart)
-    return PslBlock(qStart, tStart, size)
+    return (qStart, tStart, size)
 
 def _addCdsPslBlocks(gp, psl, cdsPsl):
     for blk in psl.blocks:
         cdsBlk = _makeCdsPslBlock(gp, blk)
         if cdsBlk is not None:
-            cdsPsl.addBlock(cdsBlk)
+            cdsPsl.addBlock(*cdsBlk)
 
 def buildCdsPsl(gp, psl):
     "modify a transcript PSL to make the UTR unaligned, returning a new PSL"
@@ -120,7 +121,7 @@ def writeNoncanonTransToGenome(geneSet, uniprotMetaTbl, interPrefix):
 def saveBestAlign(alignsByProtTrans, psl):
     key = (psl.qName, psl.tName)
     curPsl = alignsByProtTrans.get(key)
-    if (curPsl is None) or (psl.queryAligned() > curPsl.queryAligned()):
+    if (curPsl is None) or (psl.qCover > curPsl.qCover):
         alignsByProtTrans[key] = psl  # first of better
 
 def readFilterMappedPsls(inFh):

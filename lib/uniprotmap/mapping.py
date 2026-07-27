@@ -5,7 +5,7 @@
 from collections import defaultdict
 import pipettor
 from pycbio.tsv import TsvReader, strOrNoneType, intOrNoneType
-from pycbio.hgdata.psl import Psl, PslBlock, PslReader
+from pycbio.hgdata.psl import Psl, PslReader
 
 def pslMapMkCmd(inPslFile, mapPslFile, outPslFile, *, swapMap=False, outPslFileCopy=None, mapInfo=None,
                 interPrefix=None, interMid=None, chainMapFile=False):
@@ -98,7 +98,7 @@ def createAnnotToProteinCdsPsl(annotId, annotStartOff, annotEndOff,
     psl = Psl(qName=annotId, qSize=annotSize, qStart=0, qEnd=annotSize,
               tName=protId, tSize=protCdsSize, tStart=annotStartOff, tEnd=annotEndOff,
               strand='+')
-    psl.addBlock(PslBlock(qStart=0, tStart=annotStartOff, size=annotSize))
+    psl.addBlock(0, annotStartOff, annotSize)
     psl.updateCounts()
     return psl
 

@@ -91,7 +91,7 @@ def _countOverlap(psl1, psl2):
 
 def pslTSimilarity(psl1, psl2):
     assert psl1.tStrand == psl2.tStrand
-    return (2 * _countOverlap(psl1, psl2)) / (psl1.basesAligned() + psl2.basesAligned())
+    return (2 * _countOverlap(psl1, psl2)) / (psl1.alignSize + psl2.alignSize)
 
 ###
 # reporting

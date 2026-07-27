@@ -52,11 +52,8 @@ def getMatchNonMatchAlns(targetAlns, catSources):
     return matchAlns, nonMatchAlns
 
 def scoreAln(aln):
-    qAligned = aln.basesAligned() / aln.qSize
-    tAligned = aln.basesAligned() / aln.tSize
-
     # use longest coverage to help prevent weak UTR alignment bias
-    return aln.identity() * max(qAligned, tAligned)
+    return aln.identity() * max(aln.qCover, aln.tCover)
 
 def getBestAln(alns):
     return sorted(alns, key=scoreAln, reverse=True)[0]

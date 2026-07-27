@@ -142,7 +142,7 @@ def _selectPairedPsls(pairedPsls, filterFunc):
         return None
     if len(pairedPsls) > 1:
         # most query aligned wins
-        pairedPsls.sort(key=lambda p: p.queryAligned(), reverse=True)
+        pairedPsls.sort(key=lambda p: p.qCover, reverse=True)
     return pairedPsls[0]
 
 def _processAlignedPsls(inPslFh, outPslFh, filterFunc):
