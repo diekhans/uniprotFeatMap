@@ -95,11 +95,11 @@ class Annot2GenomeRefWriter:
         if self.fh is not None:
             self.close()
 
-    def write(self, annotId, annotSize, transcriptId, transcriptPos, xspeciesSrcTransId, alignIdx):
+    def write(self, annotId, annotSize, transcriptId, transcriptPos, alignIdx, xspeciesSrcTransId):
         """Write record, return assigned annotMapId. Must be grouped and sorted by mapped transcript id"""
         annotMapId = annotMapIdFmt(annotId, self.idxCounter[annotId])
         self.idxCounter[annotId] += 1
-        fileOps.prRowv(self.fh, annotMapId, annotSize, transcriptPos, transcriptId, alignIdx, xspeciesSrcTransId)
+        fileOps.prRowv(self.fh, annotMapId, annotSize, transcriptPos, transcriptId, xspeciesSrcTransId, alignIdx)
 
 def xrefToItemArgs(annot2GenomeRef):
     "convert xref into into [name, start, end] for decorator"

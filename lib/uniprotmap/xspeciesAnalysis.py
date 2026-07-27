@@ -131,15 +131,5 @@ def compareTransAnnotations(srcTransAnnotMappings: TransAnnotMappings,
     """build comparison of src to target domain annotations.  Inputs must be sorted"""
     transAnnotDiffs = TransAnnotDiffs(srcTransAnnotMappings.transPsl)
     _buildSrcDiffs(transAnnotDiffs, srcTransAnnotMappings)
-    # FIXME: tmp debug for insertion point
-    if False:
-        print(64 * '=')
-        print(srcTransAnnotMappings.transcriptId)
-        for d in transAnnotDiffs:
-            print(d.short())
     _addTargetDiffs(transAnnotDiffs, targetTransAnnotMappings)
-    if False:
-        print(64 * "-")
-        for d in transAnnotDiffs:
-            print(d.short())
     return transAnnotDiffs

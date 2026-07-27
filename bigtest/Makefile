@@ -154,13 +154,12 @@ ${xspecies_decorators_bed}: ${uniprotMeta} ${uniprotAnnot} ${xspecies_cat_psl} \
 	    ${xspecies_cat_psl} ${uniprotMeta} ${uniprotAnnot} ${xspecies_mapannot_psl} ${xspecies_mapannot_ref_tsv} $@.tmp
 	mv -f $@.tmp $@
 
-${src_xspecies_genome_aln}: ${gencodePsl} ${gencodeFa} ${src_xspecies_chains}
+${src_xspecies_genome_aln}: ${gencodePsl} ${gencodeFa} ${src_xspecies_chains} ${xspecies_genome}
 	@mkdir -p $(dir $@)
-	${xspeciesTrans2GenomeMap} ${gencodePsl} ${gencodeFa} ${src_xspecies_chains} ${xspecies_2${xspecies_cat_psl} ${xspecies_cat_fa} /dev/stdout | \
-	    ${xspeciesGencode2CatFilter} /dev/stdin ${xspecies_cat_bb} $@.tmp
+	${xspeciesTrans2GenomeMap} ${gencodePsl} ${gencodeFa} ${src_xspecies_chains} ${xspecies_genome} $@.tmp
 	mv -f $@.tmp $@
 
-${src_xspecies_rna_aln}: ${gencodeFa} ${xspecies_cat_psl} ${xspecies_cat_fa} ${xspecies_cat_bb}
+${src_xspecies_rna_aln}: ${src_xspecies_genome_aln} ${gencodeFa} ${xspecies_cat_psl} ${xspecies_cat_fa} ${xspecies_cat_bb}
 	@mkdir -p $(dir $@)
 	${xspeciesTrans2TransMap} ${src_xspecies_genome_aln} ${gencodeFa} ${xspecies_cat_psl} ${xspecies_cat_fa} /dev/stdout | \
 	    ${xspeciesGencode2CatFilter} /dev/stdin ${xspecies_cat_bb} $@.tmp

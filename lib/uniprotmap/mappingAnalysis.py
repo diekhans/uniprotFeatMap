@@ -16,7 +16,7 @@ class FeatureIndelType(SymEnum):
 
 _featIndelText = {
     FeatureIndelType.del_5p: "5' deletion",
-    FeatureIndelType.del_3p: "5' deletion",
+    FeatureIndelType.del_3p: "3' deletion",
     FeatureIndelType.del_int: "internal deletion",
     FeatureIndelType.del_full: "full deletion",
     FeatureIndelType.insert: "insertion"

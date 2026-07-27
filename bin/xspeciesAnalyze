@@ -127,7 +127,7 @@ def analyzeSrcFeatureIndels(opts, annotLen, featIndels):
         return (AnnotDiffCategory.deleted, 0, annotLen)
     else:
         insertBases, deleteBases = sumFeatureIndel(featIndels)
-        isMajor = ((insertBases * deleteBases) / annotLen) >= opts.major_disrupt_threshold
+        isMajor = ((insertBases + deleteBases) / annotLen) >= opts.major_disrupt_threshold
         return (AnnotDiffCategory.major_diff if isMajor else AnnotDiffCategory.minor_diff,
                 insertBases, deleteBases)
 
@@ -202,9 +202,6 @@ def analyzeTranscripts(bag, reportFh):
 
     for transIdChrom in bag.getAllTransIdChroms():
         transAnnotDiffs = analyzeTranscript(bag, transIdChrom)
-        if False:  # FIXME: tmp debugging
-            print(64 * '=')
-            transAnnotDiffs.dump(sys.stdout)
         reportTransAnalysis(bag, transIdChrom, transAnnotDiffs, reportFh)
 
 ###

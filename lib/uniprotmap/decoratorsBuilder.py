@@ -35,7 +35,7 @@ def _worker(transAnnotMappings):
     except Exception as ex:
         ex2 = Exception("Worker failed")
         ex2.__cause__ = ex
-        return ex
+        return ex2
 
 def _checkForWorkerFail(decoBeds):
     if isinstance(decoBeds, Exception):

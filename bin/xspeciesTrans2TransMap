@@ -19,6 +19,8 @@ def parseArgs():
     via transmap"""
 
     parser = argparse.ArgumentParser(description=desc)
+    parser.add_argument("--interPrefix",
+                        help="""save the intermediate files to names starting with ${iterPrefix}.${name}""")
     parser.add_argument("srcTrans2TargetGenomePsl",
                         help="""source mRNA alignments""")
     parser.add_argument("srcTransFa",
@@ -33,9 +35,9 @@ def parseArgs():
 
 
 def transMapPipeline(srcTrans2TargetGenomePslFile, srcTransFa, targetTrans2GenomePslFile,
-                     targetMRnaTwoBit, srcTrans2TargetTransPslFile):
+                     targetMRnaTwoBit, srcTrans2TargetTransPslFile, interPrefix):
     cmds = (pslMapMkCmd(srcTrans2TargetGenomePslFile, targetTrans2GenomePslFile,
-                        "/dev/stdout", swapMap=True, interPrefix="output/damn.", interMid="it") +
+                        "/dev/stdout", swapMap=True, interPrefix=interPrefix, interMid="trans2Trans") +
             [["pslMapPostChain", "/dev/stdin", "/dev/stdout"],
              ["pslRecalcMatch", "/dev/stdin", targetMRnaTwoBit, srcTransFa, "/dev/stdout"],
              ["sort", "-k10,10", "-k12,12n"]])
@@ -47,7 +49,7 @@ def xspeciesTrans2TransMap(opts, srcTrans2TargetGenomePslFile, srcTransFa, targe
     try:
         pipettor.run(["faToTwoBit", "-long", targetTransFa, tmpTargetMRnaTwoBit])
         transMapPipeline(srcTrans2TargetGenomePslFile, srcTransFa, targetTrans2GenomePslFile,
-                         tmpTargetMRnaTwoBit, srcTrans2TargetTransPslFile)
+                         tmpTargetMRnaTwoBit, srcTrans2TargetTransPslFile, opts.interPrefix)
     finally:
         os.unlink(tmpTargetMRnaTwoBit)
 
