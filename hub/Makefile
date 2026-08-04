@@ -44,7 +44,7 @@ ${gencodeTrackPre}.bed: ${gencodeGp}
 
 mkDoc: hg38/gencodeV47_blat_deco.html
 
-hg38/gencodeV47_blat_deco.html: ${root}/doc/deco-desc.html
+hg38/gencodeV47_blat_deco.html: ${root}/docs/deco-desc.html
 	@mkdir -p $(dir $@)
 	cp -f $< $@
 
@@ -78,7 +78,7 @@ ${xhub_deco_bb}: ${xspecies_decorators_bed}
 	bedToBigBed -type=bed12+ -as=${uniprotDecoAs} -tab $< ${xspecies_chromsizes} $@.tmp
 	mv -f $@.tmp $@
 
-${xhub_deco_html}: ${root}/doc/deco-desc.html
+${xhub_deco_html}: ${root}/docs/deco-desc.html
 	@mkdir -p $(dir $@)
 	cp -f $< $@
 
