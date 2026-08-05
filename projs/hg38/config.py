@@ -43,6 +43,10 @@ GENESETS = GenesetRegistry([
 
 ##
 # what to build: (asm, gs, annots, src).  src == asm is native mapping.
+#
+# SwissProt only.  TrEMBL is computational rather than curated, and for human it
+# adds more noise than value.  It stays in the annotation source registry, so a
+# project that wants it adds "trembl" here and nothing else changes.
 ##
 PRODUCTS = [(hg38.name, "gencodeV47", annots, hg38.name)
             for annots in ("swissprot",)]
@@ -94,8 +98,11 @@ def all_deco_beds():
             for asm, gs, annots, src in PRODUCTS]
 
 def all_merged_beds():
+    """merged BEDs, only where there is more than one source to merge: with a
+    single source the merge would be a byte-identical copy of it"""
     pairs = sorted({(asm, gs) for asm, gs, _, _ in PRODUCTS})
-    return [P.deco_merged_bed(asm=asm, gs=gs) for asm, gs in pairs]
+    return [P.deco_merged_bed(asm=asm, gs=gs) for asm, gs in pairs
+            if len(deco_beds_of(asm, gs)) > 1]
 
 def snapshot_specs():
     "(upstream, snapshot) pairs the refresh_inputs target recopies"

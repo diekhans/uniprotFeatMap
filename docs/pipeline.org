@@ -8,7 +8,7 @@ Replace two build drivers with one set of reusable snakemake components:
 - uniprotFeatMap/bigtest/Makefile: UniProt annotations on hg38 GENCODE, plus projection to six T2T ape assemblies.
 - uniprotFeatMap/hub/Makefile: bigBed conversion and hub assembly for the above.
 
-Two axes vary: annotation source (SwissProt, TrEMBL) and mapping mode (native, projected). The design factors both out of the workflow and into a python config layer, leaving one rule per stage.
+Two axes vary: annotation source and mapping mode (native, projected). The design factors both out of the workflow and into a python config layer, leaving one rule per stage. Only SwissProt is built; see [[*Track composition per assembly][Track composition per assembly]].
 
 Out of scope, deliberately:
 
@@ -214,12 +214,14 @@ Steps 1 and 2 are the geneset provider's cat kind, so they are not a separate st
 
 * Track composition per assembly
 
-Both divisions are projected, not just SwissProt. The merge rule takes the list of (src, annots) products for one assembly rather than being hg38-only, which is what generalizes it off human.
+SwissProt only. TrEMBL is computational rather than curated and for human it adds more noise than value, so it is registered as an annotation source and not built. A project that wants it adds one name to its product list.
 
-- Human: native SwissProt plus TrEMBL. Mouse the same, in a build that wants it.
-- Every other assembly: human-projected SwissProt plus TrEMBL, nothing native.
+- Human: native SwissProt. Mouse the same, in a build that wants it.
+- Every other assembly: human-projected SwissProt, nothing native.
 
-Native mapping needs a per-taxid UniProt drop, and otto produces those only for human and mouse. Not a gap to close: outside the model organisms the curated SwissProt count falls off sharply against computational TrEMBL, so projection from human is the substantive annotation either way. In the ape build src == asm is therefore reachable only for hg38, which the native/projected rule unification already handles.
+Native mapping needs a per-taxid UniProt drop, and otto produces those only for human and mouse. That is what removed the earlier reason to carry TrEMBL: it was to cover assemblies whose own curated entries are thin, and those assemblies cannot be annotated natively at all. In the ape build src == asm is therefore reachable only for hg38, which the native/projected rule unification already handles.
+
+The merge rule still takes the list of (src, annots) products for one assembly rather than being hg38-only, so it generalizes when an assembly does have several sources. With a single source there is nothing to merge and the product is not requested, since the merge would be a byte-identical copy of a one gigabyte BED. Hub building has to take the merged BED where it exists and the single decorator BED otherwise.
 
 * Trying another alignment algorithm
 
