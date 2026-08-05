@@ -3,7 +3,7 @@
 # alignments onto the other isoforms.  Both products belong to the assembly the
 # proteins came from, so a projected build reuses the source assembly's.
 #
-# Requires globals: P, GENESETS, taxid_of
+# Requires globals: P, GENESETS, taxid_of, geneset_meta_input
 #
 # protaln_align runs its own parasol batch inside the tool, with its own work
 # directory and done-file restart, so snakemake sees one long job.  The work
@@ -38,7 +38,7 @@ rule protaln_map:
     """pair the canonical alignments and project them onto the other isoforms,
     output in CDS codon coordinates"""
     input:
-        geneset_meta=P.geneset_meta.template,
+        geneset_meta=geneset_meta_input,
         rna_psl=P.rna_psl.template,
         rna_gp=P.rna_gp.template,
         uniprot_meta=lambda w: P.uniprot_meta(annots=w.annots, taxid=taxid_of(w.asm)),
@@ -48,7 +48,7 @@ rule protaln_map:
         problems=P.paired_problems.template,
     params:
         prog=prog_path("uniprotProteinTranscriptMap"),
-        geneset_name=lambda w: GENESETS.get_def(w.gs).tool_geneset_name,
+        geneset_name=lambda w: GENESETS.get_def(w.asm, w.gs).tool_geneset_name,
     run:
         with timed("protaln_map"):
             shell("{params.prog} {params.geneset_name} {input.geneset_meta} {input.rna_psl}"

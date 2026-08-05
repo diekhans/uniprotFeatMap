@@ -47,15 +47,24 @@ class GenesetDef(namedtuple("GenesetDef",
         return self.name
 
 class GenesetRegistry(dict):
-    "genesets by name"
-    def __init__(self, genesets):
-        super().__init__({gs.name: gs for gs in genesets})
+    """Genesets by (assembly name, geneset name).  A geneset name is not unique
+    on its own: every CAT assembly has a catTm, and they differ in every path and
+    every chrom.sizes.  Iterating yields the geneset names, since that is what a
+    wildcard constraint needs."""
 
-    def get_def(self, name):
+    def __init__(self, genesets):
+        super().__init__({(gs.assembly.name, gs.name): gs for gs in genesets})
+        if len(self) != len(genesets):
+            raise AnnotPipeError("duplicate (assembly, geneset) in the geneset registry")
+
+    def __iter__(self):
+        return iter(sorted({name for _, name in self.keys()}))
+
+    def get_def(self, asm, name):
         try:
-            return self[name]
+            return self[(str(asm), name)]
         except KeyError as ex:
-            raise AnnotPipeError(f"unknown geneset: '{name}'") from ex
+            raise AnnotPipeError(f"unknown geneset '{name}' for assembly '{asm}'") from ex
 
     def for_assembly(self, assembly):
-        return [gs for gs in self.values() if gs.assembly.name == assembly.name]
+        return [gs for (asm, _), gs in self.items() if asm == assembly.name]

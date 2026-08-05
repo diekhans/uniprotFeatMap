@@ -44,9 +44,24 @@ rule inputs_gencode:
         meta=P.gencode_meta.template,
     run:
         with timed("inputs_gencode"):
-            import_dir = GENESETS.get_def(wildcards.gs).source
+            import_dir = GENESETS.get_def(wildcards.asm, wildcards.gs).source
             snapshot(f"{import_dir}/gencode.gp", output.gp)
             snapshot(f"{import_dir}/gencode.tsv", output.meta)
+
+rule inputs_cat:
+    """snapshot a CAT geneset from an assembly hub, coding transcripts only and
+    the name column set to the transcript id so it is unique.  Unlike the other
+    snapshots this one transforms as it fetches, since what the hub serves is not
+    usable as-is."""
+    output:
+        bb=P.cat_bb.template,
+    params:
+        prog=prog_path("catBbFetch"),
+        url=lambda w: GENESETS.get_def(w.asm, w.gs).source,
+        twobit=lambda w: ASSEMBLIES.get(w.asm).twobit,
+    run:
+        with timed("inputs_cat"):
+            shell("{params.prog} {params.url} {params.twobit} {output.bb}")
 
 rule refresh_inputs:
     """recopy every snapshot from upstream, discarding what is in data/.  Not

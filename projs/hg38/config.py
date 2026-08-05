@@ -76,7 +76,7 @@ def _geneset_pairs():
 
 def all_geneset_products():
     "every geneset product, for the target genesets and the source genesets"
-    products = (P.geneset_meta, P.rna_gp, P.rna_psl, P.rna_fa)
+    products = (P.rna_gp, P.rna_psl, P.rna_fa)
     return [product(asm=asm, gs=gs)
             for asm, gs in _geneset_pairs() for product in products]
 
@@ -112,8 +112,8 @@ def snapshot_specs():
                              ("fa.gz", P.uniprot_fa)):
             specs.append((f"{uniprot_tab_dir}/{annots}.{taxid}.{ext}",
                           product(annots=annots, taxid=taxid)))
-    for gs in sorted({gs for _, gs, _, _ in PRODUCTS}):
-        import_dir = GENESETS.get_def(gs).source
-        specs.append((f"{import_dir}/gencode.gp", P.gencode_gp(gs=gs)))
-        specs.append((f"{import_dir}/gencode.tsv", P.gencode_meta(gs=gs)))
+    specs.append((f"{gencode_import_dir}/gencode.gp",
+                  P.gencode_gp(asm=hg38.name, gs="gencodeV47")))
+    specs.append((f"{gencode_import_dir}/gencode.tsv",
+                  P.gencode_meta(asm=hg38.name, gs="gencodeV47")))
     return specs

@@ -219,7 +219,7 @@ SwissProt only. TrEMBL is computational rather than curated and for human it add
 - Human: native SwissProt. Mouse the same, in a build that wants it.
 - Every other assembly: human-projected SwissProt, nothing native.
 
-Native mapping needs a per-taxid UniProt drop, and otto produces those only for human and mouse. That is what removed the earlier reason to carry TrEMBL: it was to cover assemblies whose own curated entries are thin, and those assemblies cannot be annotated natively at all. In the ape build src == asm is therefore reachable only for hg38, which the native/projected rule unification already handles.
+Native mapping needs a per-taxid UniProt drop. An otto drop carries both divisions for its taxid, so this is not about SwissProt versus TrEMBL: there is simply no drop for the apes, so neither division can be mapped natively there. That is what removed the earlier reason to carry TrEMBL, which was to cover assemblies whose own curated entries are thin. In the ape build src == asm is therefore reachable only for hg38, which the native/projected rule unification already handles.
 
 The merge rule still takes the list of (src, annots) products for one assembly rather than being hg38-only, so it generalizes when an assembly does have several sources. With a single source there is nothing to merge and the product is not requested, since the merge would be a byte-identical copy of a one gigabyte BED. Hub building has to take the merged BED where it exists and the single decorator BED otherwise.
 
@@ -266,7 +266,7 @@ Each phase leaves a working build.
 
 1. Catalog and paths. Add projs/hg38/config.py and lib/annotpipe/, with no driver changes. Verify by generating the product list from PathSpec. The old bigtest layout is not reproduced; products move once.
 2. hg38 native UniProt. Snakefile plus inputs.smk, geneset.smk, protaln.smk, annotmap.smk, decorators.smk. Success criterion: the decorator BED is byte-identical to the current bigtest output.
-3. Projection. xspecies.smk plus the cat geneset provider. Same criterion against bigtest/xspecies/.
+3. Projection. xspecies.smk plus the cat geneset provider. Verify against ../uniprot-build.2025-02-18/xspecies/, the last complete ape build: the trans2trans rna PSL, the mapped annotation PSL and ref TSV, and the decorator BED are all there. Not against bigtest/xspecies/, whose ape output is a header-only ref.tsv and zero-length PSLs, from the bad paste that b643e10 fixed and never reran. Expect the decorator BED to differ by the del_3p wording, since that reference predates the same fix.
 4. Hub. hub.smk, replacing hub/Makefile. Retire bigtest/Makefile, hub/Makefile, and xspecies.defs.mk.
 5. Delete the residual defs.mk path variables, keeping only the lint and tags targets in the top Makefile.
 

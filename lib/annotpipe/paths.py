@@ -49,6 +49,7 @@ class PathSpec:
         self._define_inputs()
         self._define_geneset()
         self._define_protaln()
+        self._define_xspecies()
         self._define_annotmap()
         self._define_decorators()
 
@@ -57,18 +58,21 @@ class PathSpec:
         self.uniprot_meta = Product("data/uniprot/{annots}.{taxid}.tab")
         self.uniprot_annots = Product("data/uniprot/{annots}.{taxid}.annots.tab")
         self.uniprot_fa = Product("data/uniprot/{annots}.{taxid}.fa.gz")
-        self.gencode_gp = Product("data/gencode/{gs}.gp")
-        self.gencode_meta = Product("data/gencode/{gs}.tsv")
+        self.gencode_gp = Product("data/gencode/{asm}.{gs}.gp")
+        self.gencode_meta = Product("data/gencode/{asm}.{gs}.tsv")
+        # CAT bigBed from an assembly hub, with the name column made unique
+        self.cat_bb = Product("data/cat/{asm}.{gs}.bb")
 
     def _define_geneset(self):
         "the products every geneset provider yields, whatever the kind"
         # chrom.sizes joins these when the cat provider lands: for a GENCODE
         # geneset the assembly's own chrom.sizes is what everything uses.
-        self.geneset_meta = Product("geneset/{asm}/{gs}.meta.tsv")
         self.rna_gp = Product("geneset/{asm}/{gs}.rna.gp")
         self.rna_psl = Product("geneset/{asm}/{gs}.rna.psl")
         self.rna_fa = Product("geneset/{asm}/{gs}.rna.fa")
         self.prot_fa = Product("geneset/{asm}/{gs}.prot.fa")
+        # cat kind only: the step from alignments to sequence goes through BED
+        self.rna_bed = Product("geneset/{asm}/{gs}.rna.bed")
 
     def _define_protaln(self):
         "protein to transcript alignments, belonging to the source assembly"
@@ -78,6 +82,13 @@ class PathSpec:
         # the alignment tool's own restartable work directory.  Work goes under
         # one top-level tmp/, so a finished build is cleaned with one rm -rf.
         self.protaln_work = Product("tmp/protaln/{asm}/{gs}.{annots}")
+
+    def _define_xspecies(self):
+        """source to target transcript alignments.  Annotation-source
+        independent, so one pair of products serves every annots value."""
+        pre = "xspecies/{asm}/{gs}.from-{src}"
+        self.xspecies_genome_psl = Product(pre + ".genome.psl")
+        self.xspecies_rna_psl = Product(pre + ".rna.psl")
 
     def _define_annotmap(self):
         self.mapped_psl = Product("annots/{asm}/{gs}.{annots}.from-{src}.psl")

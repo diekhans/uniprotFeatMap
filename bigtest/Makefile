@@ -188,7 +188,7 @@ ${xspecies_cat_psl}: ${xspecies_cat_bb} ${xspecies_chromsizes}
 
 ${xspecies_cat_bb}:
 	@mkdir -p $(dir $@)
-	bin/fixCatName ${xspecies_catbb_url} ${xspecies_genome} ${xspecies_cat_bb}.tmp
+	../bin/catBbFetch ${xspecies_catbb_url} ${xspecies_genome} ${xspecies_cat_bb}.tmp
 	mv -f $@.tmp $@
 
 # paranoid cleaning
