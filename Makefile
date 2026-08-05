@@ -5,8 +5,10 @@ pyprogs = $(shell file -F $$'\t' bin/* docs/bin/* | awk '/Python script/{print $
 
 all:  lint
 
+pyconfs = $(wildcard projs/*/config.py)
+
 lint:
-	${FLAKE8} --color=never ${pyprogs} lib/uniprotmap
+	${FLAKE8} --color=never ${pyprogs} lib/uniprotmap lib/annotpipe ${pyconfs}
 
 tags: etags
 

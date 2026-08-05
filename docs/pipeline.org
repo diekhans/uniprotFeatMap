@@ -15,7 +15,7 @@ Out of scope, deliberately:
 - InterProScan. It was an add-on for kznf-primate-domains, only a limited gene set was run because it is slow, and whether it belongs in this pipeline or its own is undecided. It stays in mind as the test of whether the annotation source registry and the geneset provider are factored right: adding it later should mean one registry entry plus one rule for the interproscan run, with no change to the stage rules.
 - blast. blat only. See [[*Trying another alignment algorithm][Trying another alignment algorithm]].
 
-Ideas taken from ~/compbio/mirna/projs/hprc/miRNA-HPRC: config as an importable python module rather than config.yaml, all paths as properties of catalog objects, tools as UNIX filters with explicit paths in argv, and per-rule timing to a TSV.
+This is meant to last and to be reused, so it stays small: python config, no yaml, no framework of its own. Two conventions carry it. Config is importable python, not a config dict, so a Snakefile and a bin/ tool read the same objects. Tools stay UNIX filters with explicit paths in argv, which is what lets them run from make, from snakemake, or by hand.
 
 * Stages
 
@@ -41,20 +41,24 @@ Native mapping is the case where source and target are the same assembly and the
 
 * Layering
 
-** Pipeline tree and application trees
+** Pipeline, projects, and builds
 
-The pipeline is one tree; each build is another. The pipeline tree holds tools, rule modules, and the config classes, and contains no catalog and no results. An application tree holds the catalog, its config module, its Snakefile, and its results. Human plus apes is one application; mouse is another; a cross-species comparison with a different assembly set and different track composition is another.
+Three things, kept apart:
 
-This keeps the axes that differ per project out of the shared code: which assemblies, which genesets, which annotation sources, which gene subset, how the hub is composed.
+- The pipeline: tools, rule modules, config classes. No catalog, no products.
+- A project, projs/<name>: the Snakefile and config.py, nothing else. Which assemblies, which genesets, which annotation sources, which gene subset, how the hub is composed. hg38 is one project; the apes are another; mouse or a differently configured cross-species comparison is another.
+- A build: one directory holding every product, adjacent to the pipeline. The pipeline is run from inside it.
+
+Nothing written by a build lands in the source tree, and nothing in the source tree names a build directory.
 
 ** Config layer: lib/annotpipe/
 
-Importable python, no snakemake dependency, usable from bin/ tools and from a Snakefile alike. Ships with the pipeline tree; instantiated by the application tree.
+Importable python, no snakemake dependency, usable from bin/ tools and from a Snakefile alike. Ships with the pipeline; instantiated by a project's config.py.
 
-- assemblies.py :: Assembly(TsvRow) over the application's assemblies.tsv, loaded with TsvReader(rowClass=Assembly). Columns: name, acc, abbrv, common, scientific, taxid, hs_dist, twobit, chrom_sizes, cat_bb_url, hg38_chain, skip. Every filesystem and URL path is a property on the row. Replaces the hardcoded ALL_ASSEMBLIES tuple in domainmap/assemblies.py, asm_names in xspecies.defs.mk, and the chain globbing in get_chain_link_bb.
-- genesets.py :: GenesetDef: name, source kind (gencode files, or CAT bigBed url), assembly, and optional target-gene filter regex. The filter exists to hold interproscan runtime down (ZNF|NOTCH2|NBPF); no UniProt build uses it. A filtered set is a distinct geneset name, so it gets its own {gs} paths and results next to the unfiltered set rather than a results root of its own.
+- assemblies.py :: Assembly, a namedtuple of name, acc, abbrv, common, scientific, taxid, hs_dist, native, twobit, chrom_sizes, cat_bb_url, hg38_chain, plus AssemblyCatalog for lookup by name, accession, or abbreviation. Anything derivable from the fields is a property. The catalog itself is python in the project's config.py, replacing the hardcoded ALL_ASSEMBLIES tuple in domainmap/assemblies.py, asm_names in xspecies.defs.mk, and the chain globbing in get_chain_link_bb. native says a per-taxid UniProt drop exists, which is a fact about the drop rather than the taxon.
+- genesets.py :: GenesetDef: name, source kind (gencode files, or CAT bigBed url), assembly, and optional target-gene filter regex. The filter exists to hold interproscan runtime down (ZNF|NOTCH2|NBPF); no UniProt build uses it. A filtered set is a distinct geneset name, so its products sit beside the unfiltered ones.
 - annots.py :: AnnotSource registry keyed by the annots wildcard. Holds the program names, the dataset label, the decoration .as file, and how the proteins and the annotation table are obtained.
-- paths.py :: PathSpec, the single source of the path grammar. One function per product, taking the wildcard values. Successor to domainmap/fspec.py, but a plain function of strings rather than a luigi Parameter, so a Snakefile and a shell tool derive the same path. Rooted at the application tree's results directory.
+- paths.py :: PathSpec, the single source of the path grammar. One Product per path, relative to the build directory. Successor to domainmap/fspec.py, but plain string formatting rather than a luigi Parameter, so a Snakefile and a shell tool derive the same path.
 
 Rule: no path literal appears in a Snakefile or a bin/ tool. Adding a product means adding a function to paths.py.
 
@@ -90,18 +94,27 @@ One family of paths, four wildcards:
 | annots   | swissprot, trembl                                    |
 | src      | source assembly name of the annotations              |
 
-: results/geneset/{asm}/{gs}.rna.psl
-: results/protaln/{asm}/{gs}.{annots}.paired.psl
-: results/annots/{asm}/{gs}.{annots}.from-{src}.psl
-: results/deco/{asm}/{gs}.{annots}.from-{src}.bed
+Paths are relative to the build directory, which is where the pipeline is run from and where everything it reads and writes lives, input snapshots included. Transient work goes under one top-level tmp/, so a finished build is cleaned with one rm -rf. Nothing goes into the source tree, and no path names the build directory, so it can be anywhere:
+
+: data/uniprot/{annots}.{taxid}.tab
+: data/gencode/{gs}.gp
+: tmp/protaln/{asm}/{gs}.{annots}
+: geneset/{asm}/{gs}.rna.psl
+: protaln/{asm}/{gs}.{annots}.paired.psl
+: annots/{asm}/{gs}.{annots}.from-{src}.psl
+: deco/{asm}/{gs}.{annots}.from-{src}.bed
 : hub/{asm}/{gs}.{annots}.bb
+
+Stage first, matching the layout the make build grew by hand.
 
 Native is src == asm, with no special token. That keeps one rule family for both modes: the trans2trans input is supplied by an input function that returns nothing when src == asm.
 
 #+begin_src snakemake
 def trans2trans_input(w):
-    return [] if w.src == w.asm else P.xspecies_rna_psl(w.src, w.asm)
+    return [] if w.src == w.asm else P.xspecies_rna_psl(src=w.src, asm=w.asm)
 #+end_src
+
+A product is one object serving both uses: P.rna_psl.template is the pattern a rule declares, P.rna_psl(asm=..., gs=...) is a concrete path. Keywords, because four wildcards positionally is a bug waiting to happen.
 
 Assembly names contain dots and dashes, which naive wildcard matching splits wrong. Constrain from the catalog rather than by hand:
 
@@ -162,23 +175,31 @@ One rule, two providers behind GenesetDef.kind:
 
 Move build_target_data from domainmap/genedata.py to a bin/ program taking (assembly, geneset kind, output paths), so it is callable from a rule rather than only from a luigi Task, and so the projected build and any later InterPro build fetch the target CAT geneset exactly once.
 
-* Reusable component 3: timing and the cluster stage
+* Reusable component 3: the cluster stage and the load caps
 
-miRNA-HPRC scans ~11k per-assembly products and fans every stage out to parasol, so it needs ProductScan, the stamp fast path, and BatchRunner. That machinery is not warranted here: 7 assemblies times 2 divisions is a few hundred jobs, and plain snakemake wildcards give better granularity than a batch would.
+The protein-to-transcript alignment runs its own parasol batch inside uniprotProteinTranscriptAlign, with its own work directory and done-file restart. Snakemake sees one long job, which is the right granularity: nothing here fans a stage out over the cluster itself, so no batch-runner machinery is needed. If interproscan is added later it is the one stage that would want it, and bin/interpro-para-run already does the job.
 
-Take from pycbio.snakemake only timed / set_timing_log: per-rule elapsed and CPU to build.tmp/timings.tsv. The decorator and alignment stages are the long ones and there is currently no record of how long either takes.
-
-The protein-to-transcript alignment already runs its own parasol batch inside uniprotProteinTranscriptAlign, with its own work directory and done-file restart. Snakemake sees one long job, which is the right granularity: do not wrap it in BatchRunner. If interproscan is added later it is the one stage that needs the batch contract, and bin/interpro-para-run already implements it.
-
-Everything else runs locally under snakemake's own scheduler, with threads and resources replacing the hand-tuned nprocs:
+Rules declare what they contend for, and the run caps it:
 
 #+begin_src snakemake
-rule decorators:
-    threads: 16
+rule deco_build:
+    threads: deco_threads
     resources: hive_io=1
+
+rule protaln_align:
+    resources: parasol=1
 #+end_src
 
-with hive_io capped in profiles/default/config.yaml, so concurrent decorator builds cannot repeat the /hive overload that the 16-vs-4 nprocs split in bigtest/Makefile was working around.
+: snakemake -j 16 --resources parasol=1 hive_io=2 --rerun-triggers mtime -- all
+
+- parasol=1 keeps two batches of short jobs from overlapping, which parasol handles badly. This is the constraint tests/Makefile documents by running its alignment tests serially.
+- hive_io caps the decorator builds, replacing the hand-tuned 16-vs-4 nprocs split that bigtest/Makefile used to keep the /hive load down. The thread count itself is deco_threads in the application config.
+- mtime alone as the rerun trigger, so editing a program does not drag a finished multi-hour alignment back into the build.
+- Snakemake caps a rule's threads at the core count, so the decorator stage only gets deco_threads at -j 16 or more.
+
+Per-rule elapsed and CPU go to times.tsv in the build directory, from pycbio.snakemake's timed. The alignment and decorator stages are the long ones and there has never been a record of how long either takes.
+
+Those flags are the invocation, not a profile: snakemake reads default flags only from yaml, and this design has no yaml in it. The canonical command line lives in the Snakefile header.
 
 * Cross-species overlay
 
@@ -210,31 +231,28 @@ uniprotProteinTranscriptAlign keeps its --algo option. Comparing algorithms mean
 
 The UniProt otto drop and the GENCODE pc extraction are not rules in the build DAG, and the pipeline never reads /hive/data paths at DAG-build time.
 
-- Each application tree gets an explicit refresh target per input that copies the current upstream drop into the tree under a version stamp.
-- The build depends on the snapshot only. An independent upstream update therefore cannot invalidate everything downstream on its own; refresh is triggered per input when wanted.
+- The snapshot rules declare no input at all. They copy an upstream file when the snapshot is missing and never look at the source again, so a new drop cannot invalidate the build.
+- refresh_inputs recopies every snapshot deliberately, per application, when a new drop is wanted.
 
 * Repo layout
 
-The pipeline tree ships tools, rules, and the config classes. Each application tree supplies the catalog, the config, the Snakefile, and the results.
+Three separate things: the pipeline, a project's configuration of it, and a build.
 
-: uniprotFeatMap/                pipeline tree
+: uniprotFeatMap/                pipeline
 :   bin/                         tools, unchanged
 :   lib/uniprotmap/              existing library
 :   lib/annotpipe/               config layer: assemblies, genesets, annots, paths
 :   rules/*.smk                  the includable stage modules
-:   profiles/default/config.yaml
+:   projs/hg38/                  one project: two files
+:     Snakefile                  globals, targets, and the includes
+:     config.py                  assemblies, genesets, products, upstream locations
+:   projs/apes/                  later; hg38 plus the six T2T assemblies
 :
-: builds/human-apes/             application tree
-:   Snakefile                    includes ${FEATMAP}/rules/*.smk
-:   metadata/assemblies.tsv      hg38 plus the six T2T apes
-:   config.py                    genesets, annot sources, track composition
+: hg38-build/                    the build, adjacent to uniprotFeatMap
 :   data/                        input snapshots
-:   results/, hub/
-:
-: kznf-primate-domains/          another application tree
-:   Snakefile, metadata/, lib/domainmap/   gene filter, hub templates, its own geneset defs
+:   geneset/ protaln/ annots/ deco/ hub/
 
-kznf-primate-domains already vendors uniprotFeatMap under extern/uniprotFeatMap, so it reuses the pipeline tree by path.
+A project is configuration only, so it stays two files. A build holds nothing but products, so it can be thrown away, moved, or kept per experiment; the pipeline is run from inside it and no path in the code names it. kznf-primate-domains, which already vendors uniprotFeatMap under extern/uniprotFeatMap, becomes another projs/ entry with its own build directory.
 
 Inclusion mechanism: plain include:, not snakemake's module system. include: shares the global namespace, so the Snakefile sets up P (PathSpec), ASSEMBLIES, and ANNOT_SOURCES first and the modules see them. Each .smk begins with a comment naming the globals it requires. The module system namespaces better but passes config only through the config dict, which would force the path grammar back into yaml, and that is the thing this design is trying to eliminate.
 
@@ -244,10 +262,10 @@ Rule-name collisions are the cost. At seven modules that is manageable by conven
 
 Each phase leaves a working build.
 
-1. Catalog and paths. Add the application tree with its assemblies.tsv, plus lib/annotpipe/, with no driver changes. Verify by generating the current bigtest path list from PathSpec and diffing against what is on disk. Accept a one-time relocation where the two disagree.
+1. Catalog and paths. Add projs/hg38/config.py and lib/annotpipe/, with no driver changes. Verify by generating the product list from PathSpec. The old bigtest layout is not reproduced; products move once.
 2. hg38 native UniProt. Snakefile plus inputs.smk, geneset.smk, protaln.smk, annotmap.smk, decorators.smk. Success criterion: the decorator BED is byte-identical to the current bigtest output.
 3. Projection. xspecies.smk plus the cat geneset provider. Same criterion against bigtest/xspecies/.
 4. Hub. hub.smk, replacing hub/Makefile. Retire bigtest/Makefile, hub/Makefile, and xspecies.defs.mk.
 5. Delete the residual defs.mk path variables, keeping only the lint and tags targets in the top Makefile.
 
-Later, and only if InterProScan is wanted here: interpro.smk with BatchRunner plus a kznf-primate-domains application tree, retiring luigi-interpro-build, domainmap/fspec.py, and the three *_tasks.py modules.
+Later, and only if InterProScan is wanted here: interpro.smk plus a projs/ entry for kznf-primate-domains, retiring luigi-interpro-build, domainmap/fspec.py, and the three *_tasks.py modules.
