@@ -40,11 +40,11 @@ def queryFaEditFilter(faRec):
     """Select canonical isoform records.  They which have headers like
     >P14060 isRefOf P14060
     """
-    return re.match("^.+ isRefOf .+$", faRec.description) is not None
+    return faRec if re.match("^.+ isRefOf .+$", faRec.header) is not None else None
 
 def targetFaEditFilter(uniprotMetaTbl, faRec):
     """only used transcripts associated with canonical protein"""
-    return uniprotMetaTbl.isCanonProtTrans(faRec.id)
+    return faRec if uniprotMetaTbl.isCanonProtTrans(faRec.name) else None
 
 def alignFilter(uniprotMetaTbl, psl):
     """Only keep alignments from canonical SwissProt isoform, as alt-isoforms to

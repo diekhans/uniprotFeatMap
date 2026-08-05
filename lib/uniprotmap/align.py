@@ -2,13 +2,14 @@
 common routing to support alignments on parasol
 """
 from os import path as osp
+from collections import namedtuple
 import re
 import glob
 import pipettor
+import pyfastx
 from pycbio.distrib.parasol import Para
 from pycbio.sys import fileOps
 from pycbio.hgdata.psl import PslReader
-from Bio import SeqIO
 from uniprotmap import conf, prMsg
 from uniprotmap.depends import runIfNotDone, runIfOutOfDate, getDoneFile
 
@@ -19,15 +20,31 @@ proteinTranscriptAlignJob = osp.normpath(osp.join(osp.dirname(__file__), "../../
 class AlignError(Exception):
     pass
 
-def updateCompoundFastaHeader(faRec):
-    """convert >idA|idB|idC to >idA idB idC in a fasta Seq record"""
-    if faRec.id.find('|') >= 0:
-        idParts = faRec.id.split('|')
-        faRec.id = idParts[0]
-        desc = idParts[1:]
-        if faRec.description != "":
-            desc.append(faRec.description)
-        faRec.description = ' '.join(desc)
+class FastaRec(namedtuple("FastaRec", ("name", "comment", "seq"))):
+    """One FASTA record.  The comment is the header past the name, empty when
+    there is none, so header is the whole header line without the '>'."""
+    __slots__ = ()
+
+    @property
+    def header(self):
+        return self.name if self.comment == "" else self.name + ' ' + self.comment
+
+    def write(self, faFh):
+        print('>' + self.header, file=faFh)
+        print(self.seq, file=faFh)
+
+def fastaReader(faFile):
+    "read a FASTA, compressed or not, as FastaRec objects"
+    for name, seq, comment in pyfastx.Fastx(faFile, comment=True):
+        yield FastaRec(name, "" if comment is None else comment, seq)
+
+def splitCompoundFastaHeader(faRec):
+    "convert >idA|idB|idC to >idA idB idC, returning the edited record"
+    if faRec.name.find('|') < 0:
+        return faRec
+    idParts = faRec.name.split('|')
+    comment = idParts[1:] + ([faRec.comment] if faRec.comment != "" else [])
+    return FastaRec(idParts[0], ' '.join(comment), faRec.seq)
 
 ##
 # BLAST alignments
@@ -72,41 +89,43 @@ def _queryGetSplitPrefix(queriesDir):
 def _queryListSplitFas(queriesDir):
     return sorted(glob.glob(_queryGetSplitPrefix(queriesDir) + "*"))
 
-def _queryFilterEditFasta(inFaFh, outFaFh, filterEditFunc):
-    for faRec in SeqIO.parse(inFaFh, "fasta"):
-        if (filterEditFunc is None) or filterEditFunc(faRec):
-            SeqIO.write(faRec, outFaFh, "fasta")
+def _filterEditRec(faRec, filterEditFunc):
+    return faRec if filterEditFunc is None else filterEditFunc(faRec)
+
+def _queryFilterEditFasta(queryFa, outFaFh, filterEditFunc):
+    for faRec in fastaReader(queryFa):
+        faRec = _filterEditRec(faRec, filterEditFunc)
+        if faRec is not None:
+            faRec.write(outFaFh)
 
 def _queryBuildDb(queryFa, queriesDir, filterEditFunc, approxSize):
-    """Split a query FASTA, If filterEditFunction is not none, it is passed the fasta record to
-    check it should be included.  It can also update the FASTA record header if needed.
+    """Split a query FASTA.  If filterEditFunc is not None, it is passed each
+    FASTA record and returns the record to include, possibly edited, or None to
+    drop it.
     """
     fileOps.ensureDir(queriesDir)
     # make sure there are no old files that could cause problems
     fileOps.rmFiles(*_queryListSplitFas(queriesDir))
-    with fileOps.opengz(queryFa) as inFaFh:
-        with pipettor.Popen(["faSplit", "about", "/dev/stdin", approxSize, _queryGetSplitPrefix(queriesDir)], 'w') as outFaFh:
-            _queryFilterEditFasta(inFaFh, outFaFh, filterEditFunc)
+    with pipettor.Popen(["faSplit", "about", "/dev/stdin", approxSize, _queryGetSplitPrefix(queriesDir)], 'w') as outFaFh:
+        _queryFilterEditFasta(queryFa, outFaFh, filterEditFunc)
 
 ##
 # Alignment target setup
 ##
-def _targetWriteMaskFastaRec(rec, outFh):
-    """write a target transcript sequence where the CDS is upper case,
-    hard-masking the """
-    print(">" + rec.id, file=outFh)
-    seq = re.sub('[a-z]', 'N', str(rec.seq))
-    print(seq, file=outFh)
+def _targetMaskUtrRec(faRec):
+    """target record with the lower-case UTR hard-masked, leaving the upper-case
+    CDS alignable.  Target db records carry the name alone."""
+    return FastaRec(faRec.name, "", re.sub('[a-z]', 'N', faRec.seq))
 
 def _targetMakeUtrMaskedFasta(inFa, outFa, filterEditFunc):
     """
     Create FASTA with lower-case UTR hard-masked
     """
-    with fileOps.opengz(inFa) as inFh:
-        with fileOps.opengz(outFa, 'w') as outFh:
-            for rec in SeqIO.parse(inFh, "fasta"):
-                if (filterEditFunc is None) or filterEditFunc(rec):
-                    _targetWriteMaskFastaRec(rec, outFh)
+    with fileOps.opengz(outFa, 'w') as outFh:
+        for faRec in fastaReader(inFa):
+            faRec = _filterEditRec(faRec, filterEditFunc)
+            if faRec is not None:
+                _targetMaskUtrRec(faRec).write(outFh)
 
 def _targetBuildDb(transFa, transDbFa, algo, filterEditFunc, targetDir):
     """build alignment target database for all transcripts were filterFunc(id) returns True"""
@@ -166,6 +185,9 @@ def _combinePairAligns(alignDir, prot2TransPslFile, filterFunc):
 def proteinTranscriptAlign(protFa, transFa, prot2TransPslFile, algo, workDir, *,
                            queryFaEditFilterFunc=None, targetFaEditFilterFunc=None, alignFilterFunc=None,
                            querySplitSize=DEFAULT_QUERY_SPLIT_APPROX_SIZE):
+    """The two FASTA filter functions are passed a FastaRec and return the record
+    to include, possibly edited, or None to drop it.  alignFilterFunc is passed a
+    PSL and returns True to keep it."""
     targetDir = osp.join(workDir, "transDb")
     transDbFa = osp.join(targetDir, "transDb.fa")
     with runIfNotDone(targetDir, depends=transFa) as do:

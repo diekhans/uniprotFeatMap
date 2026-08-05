@@ -10,7 +10,7 @@ sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
 from uniprotmap.geneset import GeneSetError, geneSetFactory
 from uniprotmap.clisupport import cliAddGeneSetParameters
 from uniprotmap.interproscan import InterproError
-from uniprotmap.align import updateCompoundFastaHeader, proteinTranscriptAlign
+from uniprotmap.align import splitCompoundFastaHeader, proteinTranscriptAlign
 
 # Using BLAT is overkill, as the protein is a direct translation.
 # However, it was easier to use existing code.
@@ -38,10 +38,10 @@ def parseArgs():
     return cli.parseOptsArgsWithLogging(parser)
 
 def queryFaEditFilter(geneSet, faRec):
-    updateCompoundFastaHeader(faRec)
-    if faRec.id not in geneSet.meta.byProteinId:
-        raise InterproError(f"protein id '{faRec}' not found in GENCODE metadata")
-    return True
+    faRec = splitCompoundFastaHeader(faRec)
+    if faRec.name not in geneSet.meta.byProteinId:
+        raise InterproError(f"protein id '{faRec.name}' not found in GENCODE metadata")
+    return faRec
 
 def alignFilter(geneSet, psl):
     try:
