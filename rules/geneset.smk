@@ -4,20 +4,32 @@
 #
 # Requires globals: P, GENESETS
 #
-# Two kinds, and the products they share.  A gencode geneset starts from a UCSC
-# import; a cat geneset starts from an assembly hub's CAT bigBed.  rna.psl is
-# derived the same way for both, so the kinds only differ in how rna.gp and
-# rna.fa are made:
+# Three kinds, and the products they share.  A gencode geneset starts from a UCSC
+# import, a cat geneset from an assembly hub's CAT bigBed, and a cat_gp_info
+# geneset from CAT's own .gp and .gp_info pair.  rna.psl is derived the same way
+# for all three, so the kinds differ only in how rna.gp, rna.fa and the metadata
+# table are made:
 #
-#   gencode  gp: CDS filter of the import      fa: getRnaPred -cdsUpper
-#   cat      gp: bigGenePredToGenePred         fa: pslToBed then twoBitToFa
+#   gencode      gp: CDS filter of the import   fa: getRnaPred -cdsUpper
+#   cat          gp: bigGenePredToGenePred      fa: pslToBed then twoBitToFa
+#   cat_gp_info  gp: CDS filter of the CAT gp   fa: getRnaPred -cdsUpper
 #
-# The metadata table and prot.fa are gencode only.  A cat geneset needs neither
-# for projection; they land if interproscan or xspeciesAnalyze is wired up, which
-# need a CAT metadata table.
+# Coding selection for cat_gp_info is by CDS rather than by biotype: CAT assigns
+# transcript_biotype values such as unknown_likely_coding that are absent from
+# the GENCODE vocabulary, and filtering on that vocabulary discards about a fifth
+# of the coding transcripts.
+#
+# The metadata table is the gencode import as-is, or a geneset product selected
+# from the CAT gp_info.  The cat kind has neither, which it needs only once
+# interproscan or xspeciesAnalyze is wired up.
 ##
 from pycbio.snakemake import timed
+from annotpipe import prog_path
 from annotpipe.genesets import GenesetKind
+
+# kinds whose rna.gp is the CDS-coding subset of an upstream genePred, and whose
+# transcript sequences therefore come from that genePred
+GP_CDS_FILTER_KINDS = (GenesetKind.gencode, GenesetKind.cat_gp_info)
 
 def geneset_assembly(wildcards):
     return GENESETS.get_def(wildcards.asm, wildcards.gs).assembly
@@ -27,25 +39,31 @@ def geneset_kind(wildcards):
 
 def geneset_gp_input(wildcards):
     "the snapshot rna.gp is derived from, per kind"
-    if geneset_kind(wildcards) is GenesetKind.gencode:
+    kind = geneset_kind(wildcards)
+    if kind is GenesetKind.gencode:
         return P.gencode_gp(asm=wildcards.asm, gs=wildcards.gs)
+    elif kind is GenesetKind.cat_gp_info:
+        return P.cat_gp(asm=wildcards.asm, gs=wildcards.gs)
     else:
         return P.cat_bb(asm=wildcards.asm, gs=wildcards.gs)
 
 def geneset_meta_input(wildcards):
     """The metadata table the tools read.  For a gencode geneset that is the
-    import snapshot as-is, so there is no geneset-level copy of it: the tools
-    select coding transcript types themselves.  A cat geneset has none yet."""
-    if geneset_kind(wildcards) is GenesetKind.gencode:
+    import snapshot as-is, since the tools select coding transcript types
+    themselves.  A cat_gp_info geneset has its own selected copy."""
+    kind = geneset_kind(wildcards)
+    if kind is GenesetKind.gencode:
         return P.gencode_meta(asm=wildcards.asm, gs=wildcards.gs)
+    elif kind is GenesetKind.cat_gp_info:
+        return P.geneset_meta(asm=wildcards.asm, gs=wildcards.gs)
     else:
         raise Exception(f"geneset '{wildcards.gs}' on '{wildcards.asm}' has no metadata table:"
                         " the cat provider grows one when interproscan or xspeciesAnalyze needs it")
 
 rule geneset_rna_gp:
-    """coding transcripts of the geneset.  The GENCODE import carries every
-    transcript, so it is filtered to those with a CDS; a CAT bigBed was filtered
-    when it was snapshotted."""
+    """coding transcripts of the geneset.  A GENCODE import and a CAT genePred
+    both hold every transcript, so they are filtered to those with a CDS; a CAT
+    bigBed was filtered when it was snapshotted."""
     input:
         src=geneset_gp_input,
     output:
@@ -54,10 +72,24 @@ rule geneset_rna_gp:
         kind=lambda w: geneset_kind(w),
     run:
         with timed("geneset_rna_gp"):
-            if params.kind is GenesetKind.gencode:
+            if params.kind in GP_CDS_FILTER_KINDS:
                 shell("tawk '$6 < $7' {input.src} > {output.gp}")
             else:
                 shell("bigGenePredToGenePred {input.src} {output.gp}")
+
+rule geneset_meta:
+    """cat_gp_info kind only: the gp_info rows for the coding transcripts, which
+    is the metadata table the tools read for a CAT2 gene set"""
+    input:
+        gp_info=P.cat_gp_info.template,
+        gp=P.rna_gp.template,
+    output:
+        meta=P.geneset_meta.template,
+    params:
+        prog=prog_path("catGpInfoSelect"),
+    run:
+        with timed("geneset_meta"):
+            shell("{params.prog} {input.gp_info} {input.gp} {output.meta}")
 
 rule geneset_rna_psl:
     """transcript to genome alignments, exactly matching the genePred"""
@@ -82,15 +114,16 @@ rule geneset_rna_bed:
             shell("pslToBed {input.psl} {output.bed}")
 
 def geneset_fa_input(wildcards):
-    if geneset_kind(wildcards) is GenesetKind.gencode:
+    if geneset_kind(wildcards) in GP_CDS_FILTER_KINDS:
         return P.rna_gp(asm=wildcards.asm, gs=wildcards.gs)
     else:
         return P.rna_bed(asm=wildcards.asm, gs=wildcards.gs)
 
 rule geneset_rna_fa:
-    """transcript sequences.  For GENCODE the CDS is upper case and the UTR lower
-    case, which is what the protein alignment stage masks on.  A CAT geneset is
-    only ever a mapping target, where case does not matter."""
+    """transcript sequences.  Where they come from a genePred the CDS is upper
+    case and the UTR lower case, which is what the protein alignment stage masks
+    on.  The cat kind is only ever a mapping target, where case does not
+    matter."""
     input:
         src=geneset_fa_input,
     output:
@@ -100,10 +133,19 @@ rule geneset_rna_fa:
         twobit=lambda w: geneset_assembly(w).twobit,
     run:
         with timed("geneset_rna_fa"):
-            if params.kind is GenesetKind.gencode:
+            if params.kind in GP_CDS_FILTER_KINDS:
                 shell("getRnaPred -cdsUpper -genomeSeqs={params.twobit} no {input.src} all {output.fa}")
             else:
                 shell("twoBitToFa -bed={input.src} {params.twobit} {output.fa}")
+
+def geneset_prot_id_suffix(wildcards):
+    """CAT gene sets have no protein ids of their own, so catgenes2 derives them
+    from the transcript id; the suffix here must match what it appends.  GENCODE
+    metadata names real protein accessions, so its proteins keep their own ids."""
+    if geneset_kind(wildcards) is GenesetKind.cat_gp_info:
+        return "-protIdSuffix=_prot"
+    else:
+        return ""
 
 rule geneset_prot_fa:
     """translated CDS.  Nothing in the UniProt build reads this: it is what an
@@ -114,6 +156,7 @@ rule geneset_prot_fa:
         fa=P.prot_fa.template,
     params:
         twobit=lambda w: geneset_assembly(w).twobit,
+        id_suffix=geneset_prot_id_suffix,
     run:
         with timed("geneset_prot_fa"):
-            shell("genePredToProt {input.gp} {params.twobit} {output.fa}")
+            shell("genePredToProt {params.id_suffix} {input.gp} {params.twobit} {output.fa}")

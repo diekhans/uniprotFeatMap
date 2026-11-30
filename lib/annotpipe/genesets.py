@@ -12,6 +12,7 @@ class GenesetKind(SymEnum):
     interpreted per kind."""
     gencode = auto()   # source is a UCSC GENCODE hgcImport data directory
     cat = auto()       # source is a CAT bigBed url
+    cat_gp_info = auto()  # source is the prefix of a CAT .gp/.gp_info pair
 
 class GenesetDef(namedtuple("GenesetDef",
                             ("name", "kind", "assembly", "source", "gene_filter"))):
@@ -40,8 +41,26 @@ class GenesetDef(namedtuple("GenesetDef",
             return "GENCODE"
         elif self.kind is GenesetKind.cat:
             return "CAT1"
+        elif self.kind is GenesetKind.cat_gp_info:
+            return "CAT2"
         else:
             raise AnnotPipeError(f"no tool GeneSetName for geneset kind {self.kind}")
+
+    @property
+    def cat_gp_path(self):
+        "the upstream CAT genePred; the source of this kind is the file prefix"
+        return self._cat_file("gp")
+
+    @property
+    def cat_gp_info_path(self):
+        "the upstream CAT gp_info metadata"
+        return self._cat_file("gp_info")
+
+    def _cat_file(self, ext):
+        if self.kind is not GenesetKind.cat_gp_info:
+            raise AnnotPipeError(f"geneset '{self.name}' is kind {self.kind}, so it has no"
+                                 f" .{ext}; only the cat_gp_info kind names a CAT file prefix")
+        return f"{self.source}.{ext}"
 
     def __str__(self):
         return self.name

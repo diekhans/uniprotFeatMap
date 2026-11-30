@@ -36,6 +36,13 @@ class Assembly(namedtuple("Assembly",
                                hg38_chain)
 
     @property
+    def hub_genome(self):
+        """the genome name a hub's genomes.txt uses.  That is the accession for
+        a GenArk assembly, while the directory holding its trackDb is the build
+        name; for a UCSC database the two are the same, since acc is the db."""
+        return self.acc
+
+    @property
     def sizes_spec(self):
         """(option, path) for tools taking either a chrom.sizes or a 2bit;
         bedToBigBed needs -sizesIs2Bit for assemblies with no chrom.sizes"""

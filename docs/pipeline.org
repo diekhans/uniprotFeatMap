@@ -267,7 +267,15 @@ Each phase leaves a working build.
 1. Catalog and paths. Add projs/hg38/config.py and lib/annotpipe/, with no driver changes. Verify by generating the product list from PathSpec. The old bigtest layout is not reproduced; products move once.
 2. hg38 native UniProt. Snakefile plus inputs.smk, geneset.smk, protaln.smk, annotmap.smk, decorators.smk. Success criterion: the decorator BED is byte-identical to the current bigtest output.
 3. Projection. xspecies.smk plus the cat geneset provider. Verify against ../uniprot-build.2025-02-18/xspecies/, the last complete ape build: the trans2trans rna PSL, the mapped annotation PSL and ref TSV, and the decorator BED are all there. Not against bigtest/xspecies/, whose ape output is a header-only ref.tsv and zero-length PSLs, from the bad paste that b643e10 fixed and never reran. Expect the decorator BED to differ by the del_3p wording, since that reference predates the same fix.
-4. Hub. hub.smk, replacing hub/Makefile. Retire bigtest/Makefile, hub/Makefile, and xspecies.defs.mk.
+4. Hub. hub.smk, replacing hub/Makefile. Done. Retire bigtest/Makefile, hub/Makefile, and xspecies.defs.mk.
 5. Delete the residual defs.mk path variables, keeping only the lint and tags targets in the top Makefile.
 
-Later, and only if InterProScan is wanted here: interpro.smk plus a projs/ entry for kznf-primate-domains, retiring luigi-interpro-build, domainmap/fspec.py, and the three *_tasks.py modules.
+* What was built, and where it differs from this design
+
+- Projects moved out of this tree. A project is its own repo, not a projs/ entry: it contains the Snakefile, config.py and the trackDb templates, and resolves pipeline_root to this checkout. projs/apes was deleted and became kznf-primate-domains, which covers hg38 and nine primates. projs/hg38 is the last one still here.
+- The gene set is CAT's own .gp and .gp_info pair, not a hub bigBed: GenesetKind.cat_gp_info, GeneSetName.CAT2, lib/uniprotmap/catgenes2.py. Coding transcripts are selected by the genePred CDS, since CAT biotypes include values the GENCODE vocabulary lacks.
+- xspeciesGencode2CatFilter reads either form, selected by --targetMetaFormat. gp_info names source_transcript directly, so the bigBed's name column no longer has to be corrected.
+- The hub gene track is built from the build's own rna.gp with genePredToBigGenePred, not from the gene set's bigBed: a decorator attaches to a track item by name, so the track has to hold exactly the transcripts the decorators were mapped through.
+- Alignment runs on parasol or slurm, through pycbio.snakemake.BatchRunner. The job line is a plain argv, so the parasol-only "check out exists" wrapper is gone. The resource is align_batch rather than parasol.
+
+Later, and only if InterProScan is added here: interpro.smk plus the registry entry, with branches in protaln.smk, annotmap.smk and decorators.smk, because the InterPro tools take different arguments from the UniProt ones. The gene set side is done: geneset.smk builds prot.fa with -protIdSuffix=_prot and a metadata table for a CAT2 gene set.

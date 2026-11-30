@@ -11,6 +11,11 @@ from pycbio.hgdata.psl import PslReader
 
 sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
 from uniprotmap import dropVersion
+from uniprotmap.catgenes2 import valueOrNone
+
+# how the target CAT metadata names the source transcript of each transcript
+BIGBED_FORMAT = "bigbed"
+GP_INFO_FORMAT = "gpinfo"
 
 def parseArgs():
     desc = """Filter GENCODE to CAT cross-species alignments created by
@@ -18,20 +23,42 @@ def parseArgs():
     matches CAT
     """
     parser = argparse.ArgumentParser(description=desc)
+    parser.add_argument("--targetMetaFormat", choices=(BIGBED_FORMAT, GP_INFO_FORMAT),
+                        default=BIGBED_FORMAT,
+                        help="""format of targetCatMeta: a CAT bigBed, whose name and
+                        sourceTranscript columns are read, or a CAT gp_info table, whose
+                        transcript_id and source_transcript columns are read""")
     parser.add_argument("src2TargetTransPsl",
                         help="""alignments of source to target transcripts """)
-    parser.add_argument("targetCatBigBed",
-                        help="""target genome CAT bigBed, to obtain metadata """)
+    parser.add_argument("targetCatMeta",
+                        help="""target genome CAT metadata, see --targetMetaFormat """)
     parser.add_argument("src2TargetMatchedPsl",
                         help="""filtered PSL""")
     return cli.parseOptsArgsWithLogging(parser)
 
 
-def loadCatSource(targetCatBigBed):
-    with pipettor.Popen((("bigBedToBed", "-tsv", targetCatBigBed, "/dev/stdout"),
+def sourceAccOrNone(sourceTranscript):
+    "source transcript accession, or None where CAT recorded no source"
+    sourceTranscript = valueOrNone(sourceTranscript)
+    return None if sourceTranscript is None else dropVersion(sourceTranscript)
+
+def loadCatSourceBigBed(targetCatMeta):
+    with pipettor.Popen((("bigBedToBed", "-tsv", targetCatMeta, "/dev/stdout"),
                         ("mlr", "--tsv", "cut", "-f", "name,sourceTranscript"))) as fh:
-        return {r.name: dropVersion(r.sourceTranscript) for r in TsvReader(targetCatBigBed, inFh=fh,
-                                                                           typeMap={"sourceTranscript": strOrNoneType})}
+        return {r.name: sourceAccOrNone(r.sourceTranscript) for r in TsvReader(targetCatMeta, inFh=fh,
+                                                                               typeMap={"sourceTranscript": strOrNoneType})}
+
+def loadCatSourceGpInfo(targetCatMeta):
+    """CAT's own metadata, where source_transcript is the field the bigBed
+    carries as sourceTranscript"""
+    with TsvReader(targetCatMeta, typeMap={"source_transcript": strOrNoneType}) as reader:
+        return {r.transcript_id: sourceAccOrNone(r.source_transcript) for r in reader}
+
+def loadCatSource(targetCatMeta, targetMetaFormat):
+    if targetMetaFormat == GP_INFO_FORMAT:
+        return loadCatSourceGpInfo(targetCatMeta)
+    else:
+        return loadCatSourceBigBed(targetCatMeta)
 def loadAlnsByTarget(src2TargetMatchedPsl):
     alnsByTarget = defaultdict(list)
     for psl in PslReader(src2TargetMatchedPsl):
@@ -71,16 +98,16 @@ def filterAligns(alnsByTarget, catSources, alnFh):
         bestAln = pickBestBySource(alnsByTarget[targetAcc], catSources)
         bestAln.write(alnFh)
 
-def xspeciesGencode2CatFilter(opts, src2TargetTransPslFile, targetCatBigBed, src2TargetMatchedPslFile):
+def xspeciesGencode2CatFilter(opts, src2TargetTransPslFile, targetCatMeta, src2TargetMatchedPslFile):
     alnsByTarget = loadAlnsByTarget(src2TargetTransPslFile)
-    catSources = loadCatSource(targetCatBigBed)
+    catSources = loadCatSource(targetCatMeta, opts.targetMetaFormat)
     with fileOps.opengz(src2TargetMatchedPslFile, 'w') as alnFh:
         filterAligns(alnsByTarget, catSources, alnFh)
 
 def main():
     opts, args = parseArgs()
     with cli.ErrorHandler():
-        xspeciesGencode2CatFilter(opts, args.src2TargetTransPsl, args.targetCatBigBed, args.src2TargetMatchedPsl)
+        xspeciesGencode2CatFilter(opts, args.src2TargetTransPsl, args.targetCatMeta, args.src2TargetMatchedPsl)
 
 
 main()

@@ -3,14 +3,17 @@
 # alignments onto the other isoforms.  Both products belong to the assembly the
 # proteins came from, so a projected build reuses the source assembly's.
 #
-# Requires globals: P, GENESETS, taxid_of, geneset_meta_input
+# Requires globals: P, GENESETS, taxid_of, geneset_meta_input, align_batch_opts
 #
-# protaln_align runs its own parasol batch inside the tool, with its own work
-# directory and done-file restart, so snakemake sees one long job.  The work
-# directory survives a failure on purpose: after fixing whatever broke, rerun
-# and the finished pieces are skipped.  The parasol resource keeps two batches of
-# short jobs from overlapping, which parasol handles badly; it only bites when
-# the run caps it (--resources parasol=1).
+# protaln_align runs its own batch inside the tool, with its own work directory
+# and done-file restart, so snakemake sees one long job.  The work directory is
+# retained after a failure on purpose: after correcting whatever broke, rerun
+# and the finished pieces are skipped.  Which batch system the tool submits to
+# comes from align_batch_opts, the project's --batchSys settings.
+#
+# The align_batch resource keeps two batches of short jobs from overlapping,
+# which parasol does badly; slurm has no such constraint.  It applies only when
+# the run caps it (--resources align_batch=1).
 ##
 from pycbio.snakemake import timed
 from annotpipe import prog_path
@@ -27,12 +30,13 @@ rule protaln_align:
     params:
         prog=lambda w: get_annot_source(w.annots).align_path,
         work=lambda w: P.protaln_work(asm=w.asm, gs=w.gs, annots=w.annots),
+        batch_opts=align_batch_opts,
     resources:
-        parasol=1,
+        align_batch=1,
     run:
         with timed("protaln_align"):
-            shell("{params.prog} --algo=blat {input.meta} {input.prot_fa} {input.rna_fa}"
-                  " {output.psl} {params.work}")
+            shell("{params.prog} --algo=blat {params.batch_opts} {input.meta} {input.prot_fa}"
+                  " {input.rna_fa} {output.psl} {params.work}")
 
 rule protaln_map:
     """pair the canonical alignments and project them onto the other isoforms,

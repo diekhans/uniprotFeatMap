@@ -8,7 +8,7 @@ from pycbio.sys import cli
 
 sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
 from uniprotmap.geneset import GeneSetError, geneSetFactory
-from uniprotmap.clisupport import cliAddGeneSetParameters
+from uniprotmap.clisupport import cliAddGeneSetParameters, cliAddBatchParameters, batchSystemFromOpts
 from uniprotmap.interproscan import InterproError
 from uniprotmap.align import splitCompoundFastaHeader, proteinTranscriptAlign
 
@@ -28,6 +28,7 @@ def parseArgs():
     parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--algo", choices=("blast", "blat"), default="blat",
                         help="alignment algorithm")
+    cliAddBatchParameters(parser)
     cliAddGeneSetParameters(parser, inclMetadata=True, inclTransFa=True)
     parser.add_argument("protFa",
                         help="""protein FASTA matching InterProScan results (input)""")
@@ -53,6 +54,7 @@ def alignFilter(geneSet, psl):
 def interproProteinTranscriptAlign(opts, geneSetName, geneSetMetadata, transFa, protFa, prot2TransPslFile, workDir):
     geneSet = geneSetFactory(geneSetName, geneSetMetadata=geneSetMetadata, transFa=transFa)
     proteinTranscriptAlign(protFa, geneSet.transFa, prot2TransPslFile, opts.algo, workDir,
+                           batchSystemFromOpts(opts, osp.join(workDir, "batch", "logs")),
                            queryFaEditFilterFunc=functools.partial(queryFaEditFilter, geneSet),
                            alignFilterFunc=functools.partial(alignFilter, geneSet))
 

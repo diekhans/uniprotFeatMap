@@ -63,6 +63,19 @@ rule inputs_cat:
         with timed("inputs_cat"):
             shell("{params.prog} {params.url} {params.twobit} {output.bb}")
 
+rule inputs_cat_gp_info:
+    """snapshot a CAT genePred and its gp_info metadata.  Unlike inputs_cat,
+    these are taken as they are: the coding selection and the metadata subset
+    are geneset products, derived from this pair by rules/geneset.smk."""
+    output:
+        gp=P.cat_gp.template,
+        gp_info=P.cat_gp_info.template,
+    run:
+        with timed("inputs_cat_gp_info"):
+            gs_def = GENESETS.get_def(wildcards.asm, wildcards.gs)
+            snapshot(gs_def.cat_gp_path, output.gp)
+            snapshot(gs_def.cat_gp_info_path, output.gp_info)
+
 rule refresh_inputs:
     """recopy every snapshot from upstream, discarding what is in data/.  Not
     part of any build: run it when a new drop is wanted."""

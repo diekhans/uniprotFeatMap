@@ -52,6 +52,7 @@ class PathSpec:
         self._define_xspecies()
         self._define_annotmap()
         self._define_decorators()
+        self._define_hub()
 
     def _define_inputs(self):
         "snapshots of upstream data, refreshed explicitly rather than by the DAG"
@@ -62,6 +63,9 @@ class PathSpec:
         self.gencode_meta = Product("data/gencode/{asm}.{gs}.tsv")
         # CAT bigBed from an assembly hub, with the name column made unique
         self.cat_bb = Product("data/cat/{asm}.{gs}.bb")
+        # CAT's own output pair, for the cat_gp_info kind
+        self.cat_gp = Product("data/cat/{asm}.{gs}.gp")
+        self.cat_gp_info = Product("data/cat/{asm}.{gs}.gp_info")
 
     def _define_geneset(self):
         "the products every geneset provider yields, whatever the kind"
@@ -73,6 +77,9 @@ class PathSpec:
         self.prot_fa = Product("geneset/{asm}/{gs}.prot.fa")
         # cat kind only: the step from alignments to sequence goes through BED
         self.rna_bed = Product("geneset/{asm}/{gs}.rna.bed")
+        # the metadata table the tools read, for a kind whose snapshot is not
+        # already in that form.  A gencode geneset uses its import snapshot.
+        self.geneset_meta = Product("geneset/{asm}/{gs}.meta.tsv")
 
     def _define_protaln(self):
         "protein to transcript alignments, belonging to the source assembly"
@@ -99,3 +106,21 @@ class PathSpec:
         self.deco_bed = Product("deco/{asm}/{gs}.{annots}.from-{src}.bed")
         self.deco_types = Product("deco/{asm}/{gs}.{annots}.from-{src}.types.tsv")
         self.deco_merged_bed = Product("deco/{asm}/{gs}.merged.bed")
+
+    def _define_hub(self):
+        """the assembly hub.  A decorator bigBed keeps the annots and src
+        wildcards rather than being merged: a decorator set attaches to one
+        named decorator in trackDb, and the annotation sources use different
+        autoSql schemas, so they cannot be combined into one file."""
+        self.hub_txt = Product("hub/hub.txt")
+        self.hub_genomes = Product("hub/genomes.txt")
+        self.hub_desc = Product("hub/{name}.html")
+        self.hub_trackdb = Product("hub/{asm}/trackDb.txt")
+        self.hub_gene_bb = Product("hub/{asm}/{gs}.bb")
+        # gene symbol and transcript type tables genePredToBigGenePred takes
+        self.hub_gene_names = Product("hub/{asm}/{gs}.names.tsv")
+        self.hub_gene_types = Product("hub/{asm}/{gs}.types.tsv")
+        self.hub_deco_bb = Product("hub/{asm}/{gs}.{annots}.from-{src}.bb")
+        # hubCheck runs against the published hub, so it is requested by name
+        # rather than being a leaf of rule all
+        self.hub_checked = Product("hub/checked.done")

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+
+import sys
+import os.path as osp
+import argparse
+from pycbio.sys import fileOps, cli
+
+sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
+from uniprotmap.catgenes2 import REQUIRED_COLUMNS
+
+def parseArgs():
+    desc = """Select the rows of a CAT gp_info table naming the transcripts of a
+    genePred, writing the geneset metadata the CAT2 gene set reads.
+
+    The genePred is the coding subset of the CAT annotations, so this is what
+    restricts the metadata to coding transcripts.  Coding selection is by CDS
+    rather than by biotype, because CAT assigns biotypes such as
+    unknown_likely_coding that are absent from the GENCODE vocabulary.
+
+    Columns are located by name: CAT writes a different column order and a
+    different column set per run.  The header is copied unchanged.
+    """
+    parser = argparse.ArgumentParser(description=desc)
+    parser.add_argument("gpInfoTsv",
+                        help="""CAT gp_info table for the whole annotation set (input)""")
+    parser.add_argument("transGp",
+                        help="""genePred of the transcripts to select (input)""")
+    parser.add_argument("geneSetMetaTsv",
+                        help="""gp_info rows for those transcripts (output)""")
+    return cli.parseOptsArgsWithLogging(parser)
+
+def loadTranscriptIds(transGp):
+    "transcript ids named by the genePred, which is its first column"
+    with fileOps.opengz(transGp) as fh:
+        return frozenset(line.split('\t')[0] for line in fh)
+
+def findTranscriptIdColumn(header, gpInfoTsv):
+    missing = sorted(set(REQUIRED_COLUMNS) - set(header))
+    if missing:
+        raise Exception(f"CAT gp_info '{gpInfoTsv}' is missing column(s) {', '.join(missing)};"
+                        " all of " + ' '.join(REQUIRED_COLUMNS) + " must be retained")
+    return header.index("transcript_id")
+
+def selectRows(inFh, outFh, transIds, iTransId):
+    for line in inFh:
+        if line.split('\t')[iTransId] in transIds:
+            outFh.write(line)
+
+def catGpInfoSelect(gpInfoTsv, transGp, geneSetMetaTsv):
+    transIds = loadTranscriptIds(transGp)
+    with fileOps.opengz(gpInfoTsv) as inFh:
+        headerLine = inFh.readline()
+        iTransId = findTranscriptIdColumn(headerLine.rstrip('\n').split('\t'), gpInfoTsv)
+        with fileOps.AtomicFileCreate(geneSetMetaTsv) as tmpTsv:
+            with open(tmpTsv, 'w') as outFh:
+                outFh.write(headerLine)
+                selectRows(inFh, outFh, transIds, iTransId)
+
+def main():
+    opts, args = parseArgs()
+    with cli.ErrorHandler():
+        catGpInfoSelect(args.gpInfoTsv, args.transGp, args.geneSetMetaTsv)
+
+main()

@@ -42,7 +42,7 @@ from pycbio.snakemake import set_timing_log
 from annotpipe import prog_path
 from annotpipe.annots import ANNOT_SOURCES
 from config import (P, ASSEMBLIES, GENESETS, PRODUCTS, deco_threads, uniprot_tab_dir,
-                    taxid_of, geneset_of, src_geneset, deco_beds_of,
+                    align_batch_opts, taxid_of, geneset_of, src_geneset, deco_beds_of,
                     all_geneset_products, all_paired_psls, all_mapped_psls,
                     all_deco_beds, all_merged_beds, snapshot_specs)
 

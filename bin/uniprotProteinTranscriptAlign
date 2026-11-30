@@ -9,6 +9,7 @@ from pycbio.sys import cli
 
 sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
 from uniprotmap.align import proteinTranscriptAlign
+from uniprotmap.clisupport import cliAddBatchParameters, batchSystemFromOpts
 from uniprotmap.uniprot import UniProtMetaTbl, dropUniportIsoformModifier
 
 def parseArgs():
@@ -24,6 +25,7 @@ def parseArgs():
     parser = argparse.ArgumentParser(description=desc)
     parser.add_argument("--algo", choices=("blast", "blat"), default="blat",
                         help="alignment algorithm")
+    cliAddBatchParameters(parser)
     parser.add_argument("uniprotMetaTsv",
                         help="""Uniprot metadata in TSV format (input)""")
     parser.add_argument("proteinFa",
@@ -56,6 +58,7 @@ def uniprotProteinTranscriptAlign(opts, uniprotMetaTsv, proteinFa, transFa, prot
     uniprotMetaTbl = UniProtMetaTbl(uniprotMetaTsv)
 
     proteinTranscriptAlign(proteinFa, transFa, prot2CanonTransPslFile, opts.algo, workDir,
+                           batchSystemFromOpts(opts, osp.join(workDir, "batch", "logs")),
                            queryFaEditFilterFunc=queryFaEditFilter,
                            targetFaEditFilterFunc=functools.partial(targetFaEditFilter, uniprotMetaTbl),
                            alignFilterFunc=functools.partial(alignFilter, uniprotMetaTbl))

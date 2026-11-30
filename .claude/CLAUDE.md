@@ -23,9 +23,13 @@ See README.md for terminology (canonical/non-canonical transcript, disruption, d
 - Tests are output-vs-expected diffs. Regenerating `expected/` takes several passes; the procedure
   and the test-data fetch scripts are in tests/README.org and `tests/bin/`.
 - `make -C docs` builds the flow diagrams (`docs/output/flow.pdf`) from `docs/bin/mkFlowGraph`.
-- `bigtest/` is the real hg38 build over full UniProt divisions and six T2T ape assemblies;
-  `hub/` turns its BEDs into bigBeds and a hub. Both are recursive make driven by defs.mk and
-  xspecies.defs.mk. docs/pipeline.org is a design for replacing them with snakemake; not built yet.
+- The snakemake pipeline is `rules/*.smk` plus the `lib/annotpipe/` config layer. A project
+  supplies a Snakefile and a config.py and resides in its own repo; the build runs from a build
+  directory that contains every product. `projs/hg38/` is the one project still in this tree.
+  kznf-primate-domains is a sibling checkout that is its own project: hg38 plus nine primates
+  and a hub. docs/pipeline.org is the design and the migration record.
+- `bigtest/` and `hub/` are the superseded recursive-make build, driven by defs.mk and
+  xspecies.defs.mk. `rules/hub.smk` replaces `hub/Makefile`.
 
 ## Architecture
 
@@ -49,7 +53,8 @@ survive the mapping. UniProt annotation coordinates are 1-based open-ended.
 Each is standalone: argparse, `sys.path.insert` of `../lib`, `cli.parseOptsArgsWithLogging`,
 `cli.ErrorHandler`. `defs.mk` exports a make variable per program.
 
-- `uniprot|interproProteinTranscriptAlign` run the parasol alignment batch.
+- `uniprot|interproProteinTranscriptAlign` run the alignment batch, on parasol or slurm as
+  `--batchSys` and the other `--batch*` options select.
 - `uniprotProteinTranscriptMap` pairs protein/canonical-transcript alignments from UniProt
   metadata, then projects them to other isoforms through genomic coordinates (UTR masked so only
   CDS receives mappings). Protein alignment to non-canonical isoforms proved less accurate.
@@ -66,9 +71,12 @@ Each is standalone: argparse, `sys.path.insert` of `../lib`, `cli.parseOptsArgsW
 
 - `geneset.py` is the gene set abstraction: `GeneSetMetadata` (genes/transcripts, indexed by id
   and by accession) plus `GeneSetData` (PSL and optional genePred, keyed by transcript id and
-  chrom because PARs repeat ids). `geneSetFactory` dispatches on `GeneSetName` to `gencode.py` or
-  `catgenes.py`. Adding a gene set means a new module, an enum member, and a factory branch;
-  each set has its own metadata format.
+  chrom because PARs repeat ids). `geneSetFactory` dispatches on `GeneSetName` to `gencode.py`,
+  `catgenes.py` (CAT1, metadata from a bigGenePred's columns) or `catgenes2.py` (CAT2, metadata
+  from CAT's own `.gp_info`). Adding a gene set means a new module, an enum member, and a
+  factory branch; each set has its own metadata format. CAT coding transcripts are selected by
+  the genePred CDS rather than by biotype: CAT assigns biotypes such as `unknown_likely_coding`
+  that the GENCODE vocabulary lacks, and filtering on it discards about a fifth of them.
 - `metadata.py` defines the `*.ref.tsv` contract, which is the load-bearing invariant of the
   codebase. It parallels the annotation PSL file: `alignIdx` is the zero-based PSL line number,
   and rows also exist for annotations that failed to map (`alignIdx` None). Rows must stay in the
@@ -84,7 +92,8 @@ Each is standalone: argparse, `sys.path.insert` of `../lib`, `cli.parseOptsArgsW
   are derived from kent `hg/utils/otto/uniprot/doUniprot`, adjusted so overlays stay visible.
 - `mappingAnalysis.py` classifies partial mappings into `FeatureIndel`s (5'/3'/internal/full
   deletion, insertion), which is what makes disruption and deletion decorators.
-- `align.py` drives the parasol batch through `pycbio.distrib.parasol.Para`: split queries,
+- `align.py` drives the batch through `pycbio.snakemake.BatchRunner`, over `ParasolBatch` or
+  `SlurmBatch` as `--batchSys` selects: split queries,
   UTR-hard-masked target FASTA, `bin/proteinTranscriptAlignJob` per job (blat `-q=prot -t=dnax`
   or blastall tblastn, then `pslMapPostChain`), then collect best-per-query/target pair.
 - `depends.py` is a make-like done-file check (`runIfNotDone`, `runIfOutOfDate`) so an

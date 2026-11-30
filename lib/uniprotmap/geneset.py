@@ -19,7 +19,8 @@ from uniprotmap import dropVersion
 class GeneSetName(SymEnum):
     """Identifies the supported gene sets"""
     GENCODE = auto()
-    CAT1 = auto()
+    CAT1 = auto()      # metadata is the column set of a bigGenePred
+    CAT2 = auto()      # metadata is CAT's own .gp_info table
 
 class GeneSetError(Exception):
     pass
@@ -278,6 +279,10 @@ def geneSetFactory(geneSetName, *, geneSetMetadata=None, trans2GenomePslFile=Non
     elif geneSetName is GeneSetName.CAT1:
         from uniprotmap.catgenes import cat1GeneSetFactory
         return cat1GeneSetFactory(geneSetName, geneSetMetadata=geneSetMetadata,
+                                  trans2GenomePslFile=trans2GenomePslFile, transGenomeGpFile=transGenomeGpFile, transFa=transFa)
+    elif geneSetName is GeneSetName.CAT2:
+        from uniprotmap.catgenes2 import cat2GeneSetFactory
+        return cat2GeneSetFactory(geneSetName, geneSetMetadata=geneSetMetadata,
                                   trans2GenomePslFile=trans2GenomePslFile, transGenomeGpFile=transGenomeGpFile, transFa=transFa)
     else:
         assert False, f"Bug: no handler for {geneSetName}"

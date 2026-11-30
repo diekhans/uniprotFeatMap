@@ -25,6 +25,12 @@ gencode_import_dir = "/hive/data/genomes/hg38/bed/gencodeV47/hgcImport/data"
 deco_threads = 16
 
 ##
+# batch system options for the protein alignment stage, passed through to
+# uniprotProteinTranscriptAlign.  Empty selects the tool's default, parasol.
+##
+align_batch_opts = ""
+
+##
 # assemblies.  native means a per-taxid UniProt drop exists, which otto produces
 # only for human and mouse.
 ##

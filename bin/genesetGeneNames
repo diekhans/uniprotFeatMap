@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+
+import sys
+import os.path as osp
+import argparse
+from pycbio.sys import fileOps, cli
+
+sys.path.insert(0, osp.normpath(osp.join(osp.dirname(__file__), "../lib")))
+from uniprotmap.geneset import geneSetFactory
+from uniprotmap.clisupport import cliAddGeneSetParameters
+
+def parseArgs():
+    desc = """Write the gene name and gene type tables that
+    genePredToBigGenePred takes, from the metadata of any supported gene set.
+
+    This goes through the gene set abstraction rather than cutting columns out
+    of the metadata, because each gene set spells those columns differently:
+    GENCODE names transcriptId, geneName and transcriptType, while a CAT
+    gp_info names transcript_id, source_gene_common_name and
+    transcript_biotype.
+
+    A gene set with no symbol for a gene, which CAT records for a novel call,
+    gets the gene id as its symbol, so the track labels an item rather than
+    leaving it blank.
+    """
+    parser = argparse.ArgumentParser(description=desc)
+    cliAddGeneSetParameters(parser, inclMetadata=True)
+    parser.add_argument("geneNamesTsv",
+                        help="""transcript id, gene id and gene symbol, for
+                        genePredToBigGenePred -geneNames, which assigns the second
+                        column to bigGenePred geneName, the primary identifier, and
+                        the third to geneName2, the readable name (output)""")
+    parser.add_argument("geneTypesTsv",
+                        help="""transcript id and transcript type, for
+                        genePredToBigGenePred -geneType (output)""")
+    return cli.parseOptsArgsWithLogging(parser)
+
+def geneSymbol(trans):
+    "the symbol, or the gene id where the gene set records none"
+    return trans.gene.geneSymbol if trans.gene.geneSymbol is not None else trans.gene.geneId
+
+def writeNames(geneSet, namesFh):
+    for trans in geneSet.meta.transcripts:
+        fileOps.prRowv(namesFh, trans.transId, trans.gene.geneId, geneSymbol(trans))
+
+def writeTypes(geneSet, typesFh):
+    for trans in geneSet.meta.transcripts:
+        fileOps.prRowv(typesFh, trans.transId, trans.transType)
+
+def writeTable(writeFunc, geneSet, outTsv):
+    with fileOps.AtomicFileCreate(outTsv) as tmpTsv:
+        with open(tmpTsv, 'w') as outFh:
+            writeFunc(geneSet, outFh)
+
+def genesetGeneNames(geneSetName, geneSetMetadata, geneNamesTsv, geneTypesTsv):
+    geneSet = geneSetFactory(geneSetName, geneSetMetadata=geneSetMetadata)
+    writeTable(writeNames, geneSet, geneNamesTsv)
+    writeTable(writeTypes, geneSet, geneTypesTsv)
+
+def main():
+    opts, args = parseArgs()
+    with cli.ErrorHandler():
+        genesetGeneNames(args.geneSetName, args.geneSetMetadata,
+                         args.geneNamesTsv, args.geneTypesTsv)
+
+main()

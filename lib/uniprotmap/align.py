@@ -1,13 +1,14 @@
 """
-common routing to support alignments on parasol
+common routing to support alignments on a batch system
 """
 from os import path as osp
 from collections import namedtuple
 import re
 import glob
+import shlex
 import pipettor
 import pyfastx
-from pycbio.distrib.parasol import Para
+from pycbio.snakemake import BatchRunner
 from pycbio.sys import fileOps
 from pycbio.hgdata.psl import PslReader
 from uniprotmap import conf, prMsg
@@ -55,29 +56,37 @@ def _buildBlastTransIndex(transFa, workDir):
                   "-l", logFile, "-i", transFa, "-p", "F"])
 
 ##
-# parasol batch alignments
+# batch alignments
+#
+# A job line is a plain argv with no shell metacharacters, which both batch
+# systems run as-is: parasol execs the whitespace-split line, and slurm evals it
+# through --wrap.  That is why the parasol-only `{check out exists}` wrapper is
+# not used; a job that fails still fails the batch through its exit status.
 ##
-def _makeJobFile(alignCmd, queriesDir, targetDbFa, alignDir, alignBatchDir):
-    jobFile = osp.join(alignBatchDir, "jobs.para")
-    with fileOps.opengz(jobFile, 'w') as fh:
-        for queryFa in _queryListSplitFas(queriesDir):
-            outPsl = osp.join(alignDir, osp.basename(queryFa) + ".psl")
-            print(*alignCmd, targetDbFa, queryFa, f"{{check out exists {outPsl}}}", file=fh)
-    if osp.getsize(jobFile) == 0:
-        raise AlignError(f"empty job file create: {jobFile}")
-    return jobFile
+ALIGN_BATCH_NAME = "aligns"
 
-def _runBatch(alignCmdPre, queriesDir, targetDbFa, alignDir, alignBatchDir):
+def _makeJobCmd(alignCmd, targetDbFa, queryFa, alignDir):
+    outPsl = osp.join(alignDir, osp.basename(queryFa) + ".psl")
+    return " ".join(shlex.quote(str(arg))
+                    for arg in (*alignCmd, targetDbFa, queryFa, outPsl))
+
+def _makeJobCmds(alignCmd, queriesDir, targetDbFa, alignDir):
+    "one command line per split query FASTA"
+    cmds = [_makeJobCmd(alignCmd, targetDbFa, queryFa, alignDir)
+            for queryFa in _queryListSplitFas(queriesDir)]
+    if len(cmds) == 0:
+        raise AlignError(f"no split query FASTAs in {queriesDir}, so there are no alignment jobs")
+    return cmds
+
+def _runBatch(alignCmdPre, queriesDir, targetDbFa, alignDir, alignBatchDir, batchSystem):
     "alignCmdPre is list of program and initial arguments"
     fileOps.ensureDir(alignBatchDir)
-    jobFile = _makeJobFile(alignCmdPre, queriesDir, targetDbFa, alignDir, alignBatchDir)
-    para = Para(paraHost=conf.paraHost, jobFile=jobFile, paraDir=alignBatchDir)
-    para.clearSickNodes()
-    para.freeBatch()
+    cmds = _makeJobCmds(alignCmdPre, queriesDir, targetDbFa, alignDir)
+    runner = BatchRunner(alignBatchDir, batchSystem)
     try:
-        para.make()
-    except pipettor.exceptions.ProcessException as ex:
-        raise AlignError(f"batch failed, correct problem, re-run with -batch={alignBatchDir}\n"
+        runner.run(ALIGN_BATCH_NAME, cmds)
+    except Exception as ex:
+        raise AlignError("alignment batch failed; correct the problem and rerun, as reported above,\n"
                          "then touch " + getDoneFile(alignDir)) from ex
 
 ##
@@ -182,12 +191,13 @@ def _combinePairAligns(alignDir, prot2TransPslFile, filterFunc):
 ##
 # overall pipeline, parameterized with files and functions.
 ##
-def proteinTranscriptAlign(protFa, transFa, prot2TransPslFile, algo, workDir, *,
+def proteinTranscriptAlign(protFa, transFa, prot2TransPslFile, algo, workDir, batchSystem, *,
                            queryFaEditFilterFunc=None, targetFaEditFilterFunc=None, alignFilterFunc=None,
                            querySplitSize=DEFAULT_QUERY_SPLIT_APPROX_SIZE):
     """The two FASTA filter functions are passed a FastaRec and return the record
     to include, possibly edited, or None to drop it.  alignFilterFunc is passed a
-    PSL and returns True to keep it."""
+    PSL and returns True to keep it.  batchSystem is a pycbio.snakemake batch
+    system, from clisupport.batchSystemFromOpts."""
     targetDir = osp.join(workDir, "transDb")
     transDbFa = osp.join(targetDir, "transDb.fa")
     with runIfNotDone(targetDir, depends=transFa) as do:
@@ -206,7 +216,7 @@ def proteinTranscriptAlign(protFa, transFa, prot2TransPslFile, algo, workDir, *,
         if do:
             prMsg("running alignment batch")
             _runBatch([proteinTranscriptAlignJob, algo], queryDir, transDbFa, alignDir,
-                      osp.join(workDir, "batch"))
+                      osp.join(workDir, "batch"), batchSystem)
 
     with runIfOutOfDate(prot2TransPslFile, doneDepends=alignDir) as do:
         if do:
