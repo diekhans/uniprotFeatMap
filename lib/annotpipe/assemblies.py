@@ -13,13 +13,32 @@ Fields:
   native       True when a per-taxid UniProt drop exists, so the assembly can be
                annotated from its own UniProt entries; otto produces those only
                for human and mouse
-  twobit       genome 2bit
-  chrom_sizes  chrom sizes, None when only the 2bit is available
+  twobit       where the genome 2bit comes from: a local path or an http URL.
+               rules/inputs.smk materializes it as P.asm_2bit, which is what
+               every rule reads; nothing passes these two to a tool directly.
+  chrom_sizes  where the sequence sizes come from, the same two ways
   cat_bb_url   CAT bigBed for the assembly's own geneset, None for GENCODE
   hg38_chain   hg38-to-this-assembly chains, None for hg38 itself
+
+genarkFileUrl builds the URLs for an assembly UCSC serves from GenArk.
 """
 from collections import namedtuple
 from annotpipe import AnnotPipeError
+
+GENARK_URL = "https://hgdownload.soe.ucsc.edu/hubs"
+
+def genark_file_url(acc, ext):
+    """URL of one file of a GenArk assembly hub, such as ext '2bit' or
+    'chrom.sizes.txt'.  GenArk splits the accession digits three at a time:
+    GCA_029289425.2 is served from hubs/GCA/029/289/425/GCA_029289425.2/.
+    The accession selects the naming: a GCF assembly has RefSeq sequence names
+    and a GCA one has INSDC names, and these must match the annotations."""
+    parts = acc.split("_")
+    if (len(parts) != 2) or (parts[0] not in ("GCA", "GCF")):
+        raise AnnotPipeError(f"not a GenArk accession: '{acc}'; expected GCA_<digits>.<ver>"
+                             " or GCF_<digits>.<ver>")
+    digits = parts[1].split(".")[0]
+    return f"{GENARK_URL}/{parts[0]}/{digits[0:3]}/{digits[3:6]}/{digits[6:9]}/{acc}/{acc}.{ext}"
 
 class Assembly(namedtuple("Assembly",
                           ("name", "acc", "abbrv", "common", "scientific", "taxid",
@@ -42,16 +61,13 @@ class Assembly(namedtuple("Assembly",
         name; for a UCSC database the two are the same, since acc is the db."""
         return self.acc
 
-    @property
-    def sizes_spec(self):
-        """(option, path) for tools taking either a chrom.sizes or a 2bit;
-        bedToBigBed needs -sizesIs2Bit for assemblies with no chrom.sizes"""
-        if self.chrom_sizes is not None:
-            return (None, self.chrom_sizes)
-        elif self.twobit is not None:
-            return ("-sizesIs2Bit", self.twobit)
-        else:
-            raise AnnotPipeError(f"assembly '{self.name}' has neither chrom_sizes nor twobit")
+    def seq_source(self, what):
+        "where the 2bit or the sizes come from, by product name, for inputs.smk"
+        source = self.twobit if what == "2bit" else self.chrom_sizes
+        if source is None:
+            raise AnnotPipeError(f"assembly '{self.name}' names no {what}: set it in the"
+                                 " Assembly record, as a local path or a download URL")
+        return source
 
     def __str__(self):
         return self.name

@@ -32,16 +32,16 @@ rule xspecies_genome_map:
     input:
         src_psl=lambda w: P.rna_psl(asm=w.src, gs=src_geneset(w.src)),
         src_fa=lambda w: P.rna_fa(asm=w.src, gs=src_geneset(w.src)),
+        twobit=lambda w: P.asm_2bit(asm=w.asm),
     output:
         psl=P.xspecies_genome_psl.template,
     params:
         prog=prog_path("xspeciesTrans2GenomeMap"),
         chains=lambda w: ASSEMBLIES.get(w.asm).hg38_chain,
-        twobit=lambda w: ASSEMBLIES.get(w.asm).twobit,
     run:
         with timed("xspecies_genome_map"):
             shell("{params.prog} {input.src_psl} {input.src_fa} {params.chains}"
-                  " {params.twobit} {output.psl}")
+                  " {input.twobit} {output.psl}")
             shell("pslCheck -verbose=0 {output.psl}")
 
 rule xspecies_rna_map:

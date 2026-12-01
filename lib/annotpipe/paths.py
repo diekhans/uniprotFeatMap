@@ -56,6 +56,10 @@ class PathSpec:
 
     def _define_inputs(self):
         "snapshots of upstream data, refreshed explicitly rather than by the DAG"
+        # genome sequence and sequence sizes, downloaded or linked from wherever
+        # the assembly record names
+        self.asm_2bit = Product("data/asm/{asm}.2bit")
+        self.asm_sizes = Product("data/asm/{asm}.sizes")
         self.uniprot_meta = Product("data/uniprot/{annots}.{taxid}.tab")
         self.uniprot_annots = Product("data/uniprot/{annots}.{taxid}.annots.tab")
         self.uniprot_fa = Product("data/uniprot/{annots}.{taxid}.fa.gz")

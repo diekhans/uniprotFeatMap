@@ -31,14 +31,6 @@ from annotpipe.annots import get_annot_source
 
 BIG_GENE_PRED_AS = etc_path("bigGenePred.as")
 
-def hub_assembly(wildcards):
-    return ASSEMBLIES.get(wildcards.asm)
-
-def hub_sizes_args(assembly):
-    "the bedToBigBed sizes argument, with -sizesIs2Bit where there is no chrom.sizes"
-    opt, path = assembly.sizes_spec
-    return path if opt is None else f"{opt} {path}"
-
 ##
 # hub file writers, kept out of the rule bodies
 ##
@@ -120,14 +112,14 @@ rule hub_deco_bigbed:
     """a decorator BED as a bigBed, in the autoSql of its annotation source"""
     input:
         bed=P.deco_bed.template,
+        sizes=lambda w: P.asm_sizes(asm=w.asm),
     output:
         bb=P.hub_deco_bb.template,
     params:
         deco_as=lambda w: get_annot_source(w.annots).deco_as_path,
-        sizes=lambda w: hub_sizes_args(hub_assembly(w)),
     run:
         with timed("hub_deco_bigbed"):
-            shell("bedToBigBed -type=bed12+ -as={params.deco_as} -tab {params.sizes}"
+            shell("bedToBigBed -type=bed12+ -as={params.deco_as} -tab {input.sizes}"
                   " {input.bed} {output.bb}")
 
 rule hub_gene_names:
@@ -153,10 +145,10 @@ rule hub_gene_bigbed:
         gp=P.rna_gp.template,
         names=P.hub_gene_names.template,
         types=P.hub_gene_types.template,
+        sizes=lambda w: P.asm_sizes(asm=w.asm),
     output:
         bb=P.hub_gene_bb.template,
     params:
-        sizes=lambda w: hub_sizes_args(hub_assembly(w)),
         bed=lambda w, output: str(output.bb) + ".bed.tmp",
         big_gp_as=BIG_GENE_PRED_AS,
     run:
@@ -164,7 +156,7 @@ rule hub_gene_bigbed:
             shell("genePredToBigGenePred -geneNames={input.names} -geneType={input.types}"
                   " {input.gp} /dev/stdout | sort -k1,1 -k2,2n > {params.bed}")
             shell("bedToBigBed -type=bed12+8 -tab -as={params.big_gp_as}"
-                  " -extraIndex=name,name2,geneName,geneName2 {params.sizes}"
+                  " -extraIndex=name,name2,geneName,geneName2 {input.sizes}"
                   " {params.bed} {output.bb}")
             shell("rm -f {params.bed}")
 

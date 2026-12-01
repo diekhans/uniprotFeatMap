@@ -95,13 +95,12 @@ rule geneset_rna_psl:
     """transcript to genome alignments, exactly matching the genePred"""
     input:
         gp=P.rna_gp.template,
+        sizes=lambda w: P.asm_sizes(asm=w.asm),
     output:
         psl=P.rna_psl.template,
-    params:
-        chrom_sizes=lambda w: geneset_assembly(w).chrom_sizes,
     run:
         with timed("geneset_rna_psl"):
-            shell("genePredToPsl {params.chrom_sizes} {input.gp} {output.psl}")
+            shell("genePredToPsl {input.sizes} {input.gp} {output.psl}")
 
 rule geneset_rna_bed:
     """cat kind only: the BED the transcript sequences are extracted with"""
@@ -126,17 +125,17 @@ rule geneset_rna_fa:
     matter."""
     input:
         src=geneset_fa_input,
+        twobit=lambda w: P.asm_2bit(asm=w.asm),
     output:
         fa=P.rna_fa.template,
     params:
         kind=lambda w: geneset_kind(w),
-        twobit=lambda w: geneset_assembly(w).twobit,
     run:
         with timed("geneset_rna_fa"):
             if params.kind in GP_CDS_FILTER_KINDS:
-                shell("getRnaPred -cdsUpper -genomeSeqs={params.twobit} no {input.src} all {output.fa}")
+                shell("getRnaPred -cdsUpper -genomeSeqs={input.twobit} no {input.src} all {output.fa}")
             else:
-                shell("twoBitToFa -bed={input.src} {params.twobit} {output.fa}")
+                shell("twoBitToFa -bed={input.src} {input.twobit} {output.fa}")
 
 def geneset_prot_id_suffix(wildcards):
     """CAT gene sets have no protein ids of their own, so catgenes2 derives them
@@ -152,11 +151,11 @@ rule geneset_prot_fa:
     interproscan source would take as its proteins."""
     input:
         gp=P.rna_gp.template,
+        twobit=lambda w: P.asm_2bit(asm=w.asm),
     output:
         fa=P.prot_fa.template,
     params:
-        twobit=lambda w: geneset_assembly(w).twobit,
         id_suffix=geneset_prot_id_suffix,
     run:
         with timed("geneset_prot_fa"):
-            shell("genePredToProt {params.id_suffix} {input.gp} {params.twobit} {output.fa}")
+            shell("genePredToProt {params.id_suffix} {input.gp} {input.twobit} {output.fa}")

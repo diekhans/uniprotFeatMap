@@ -36,3 +36,15 @@ def etc_path(name):
     if not osp.exists(path):
         raise AnnotPipeError(f"no such pipeline etc file: {path}")
     return path
+
+def compressed_or_plain(path):
+    """an upstream file that one drop compresses and another does not: returns
+    path when it exists, else path with .gz appended.  The snapshot rules
+    decompress a compressed source into an uncompressed product, so which drop
+    is in use does not change the file names in the path grammar."""
+    if osp.exists(path):
+        return path
+    gz_path = path + ".gz"
+    if osp.exists(gz_path):
+        return gz_path
+    raise AnnotPipeError(f"no upstream file '{path}', and none at '{gz_path}'")

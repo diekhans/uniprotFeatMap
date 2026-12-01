@@ -8,6 +8,7 @@ uniprotFeatMap, not into the source tree.
 Apes are added by appending to ASSEMBLIES and adding their (asm, gs, annots,
 src) entries to PRODUCTS.
 """
+from annotpipe import compressed_or_plain
 from annotpipe.assemblies import Assembly, AssemblyCatalog
 from annotpipe.genesets import GenesetDef, GenesetKind, GenesetRegistry
 from annotpipe.paths import PathSpec
@@ -114,10 +115,11 @@ def snapshot_specs():
     "(upstream, snapshot) pairs the refresh_inputs target recopies"
     specs = []
     for annots, taxid in sorted({(a, taxid_of(src)) for _, _, a, src in PRODUCTS}):
-        for ext, product in (("tab", P.uniprot_meta), ("annots.tab", P.uniprot_annots),
-                             ("fa.gz", P.uniprot_fa)):
-            specs.append((f"{uniprot_tab_dir}/{annots}.{taxid}.{ext}",
+        for ext, product in (("tab", P.uniprot_meta), ("annots.tab", P.uniprot_annots)):
+            specs.append((compressed_or_plain(f"{uniprot_tab_dir}/{annots}.{taxid}.{ext}"),
                           product(annots=annots, taxid=taxid)))
+        specs.append((f"{uniprot_tab_dir}/{annots}.{taxid}.fa.gz",
+                      P.uniprot_fa(annots=annots, taxid=taxid)))
     specs.append((f"{gencode_import_dir}/gencode.gp",
                   P.gencode_gp(asm=hg38.name, gs="gencodeV47")))
     specs.append((f"{gencode_import_dir}/gencode.tsv",
