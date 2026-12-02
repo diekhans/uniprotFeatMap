@@ -114,5 +114,5 @@ Each is standalone: argparse, `sys.path.insert` of `../lib`, `cli.parseOptsArgsW
 - pycbio supplies TSV reading, PSL/genePred/BED/decoration, SymEnum, fileOps, and cli.
   pipettor runs subprocesses. Biopython only for FASTA parsing.
 - Requires kent tools on PATH: pslMap, pslMapPostChain, pslRecalcMatch, pslProtToRnaCoords,
-  pslCheck, blat, faSplit, faToTwoBit, genePredToPsl, bedToBigBed, bigBedToBed, hubCheck,
+  pslCheck, blat, faSplit, faToTwoBit, genePredToFakePsl, bedToBigBed, bigBedToBed, hubCheck,
   tawk, tmlr.

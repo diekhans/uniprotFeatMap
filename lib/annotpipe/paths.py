@@ -123,6 +123,9 @@ class PathSpec:
         self.hub_gene_bb = Product("hub/{asm}/{gs}.bb")
         # gene symbol and transcript type tables genePredToBigGenePred takes
         self.hub_gene_names = Product("hub/{asm}/{gs}.names.tsv")
+        # the bigGenePred BED bedToBigBed reads, intermediate rather than a hub
+        # file, so it goes under the build's one tmp/
+        self.hub_gene_bed = Product("tmp/hub/{asm}/{gs}.bigGenePred.bed")
         self.hub_gene_types = Product("hub/{asm}/{gs}.types.tsv")
         self.hub_deco_bb = Product("hub/{asm}/{gs}.{annots}.from-{src}.bb")
         # hubCheck runs against the published hub, so it is requested by name

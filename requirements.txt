@@ -1,0 +1,4 @@
+snakemake
+pipettor
+pyfastx
+# pycbio is used from a checkout on PYTHONPATH, not installed here

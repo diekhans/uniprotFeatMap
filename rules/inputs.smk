@@ -90,15 +90,15 @@ rule inputs_uniprot:
 rule inputs_gencode:
     """snapshot a UCSC GENCODE import: the full genePred and its metadata.  Our
     own sequences are derived from these, since the GENCODE transcript fasta
-    does not include alts."""
+    does not include alts.  Either file may be compressed."""
     output:
         gp=P.gencode_gp.template,
         meta=P.gencode_meta.template,
     run:
         with timed("inputs_gencode"):
             import_dir = GENESETS.get_def(wildcards.asm, wildcards.gs).source
-            snapshot(f"{import_dir}/gencode.gp", output.gp)
-            snapshot(f"{import_dir}/gencode.tsv", output.meta)
+            snapshot(compressed_or_plain(f"{import_dir}/gencode.gp"), output.gp)
+            snapshot(compressed_or_plain(f"{import_dir}/gencode.tsv"), output.meta)
 
 rule inputs_cat:
     """snapshot a CAT geneset from an assembly hub, coding transcripts only and

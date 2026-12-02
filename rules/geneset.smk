@@ -100,7 +100,7 @@ rule geneset_rna_psl:
         psl=P.rna_psl.template,
     run:
         with timed("geneset_rna_psl"):
-            shell("genePredToPsl {input.sizes} {input.gp} {output.psl}")
+            shell("genePredToFakePsl -chromSize={input.sizes} no {input.gp} {output.psl} /dev/null")
 
 rule geneset_rna_bed:
     """cat kind only: the BED the transcript sequences are extracted with"""

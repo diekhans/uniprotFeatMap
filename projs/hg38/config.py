@@ -120,8 +120,8 @@ def snapshot_specs():
                           product(annots=annots, taxid=taxid)))
         specs.append((f"{uniprot_tab_dir}/{annots}.{taxid}.fa.gz",
                       P.uniprot_fa(annots=annots, taxid=taxid)))
-    specs.append((f"{gencode_import_dir}/gencode.gp",
+    specs.append((compressed_or_plain(f"{gencode_import_dir}/gencode.gp"),
                   P.gencode_gp(asm=hg38.name, gs="gencodeV47")))
-    specs.append((f"{gencode_import_dir}/gencode.tsv",
+    specs.append((compressed_or_plain(f"{gencode_import_dir}/gencode.tsv"),
                   P.gencode_meta(asm=hg38.name, gs="gencodeV47")))
     return specs

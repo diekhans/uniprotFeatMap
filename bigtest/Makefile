@@ -183,7 +183,7 @@ ${xspecies_chromsizes}:
 ${xspecies_cat_psl}: ${xspecies_cat_bb} ${xspecies_chromsizes}
 	@mkdir -p $(dir $@)
 	bigGenePredToGenePred ${xspecies_cat_bb} /dev/stdout | \
-	  genePredToPsl ${xspecies_chromsizes} /dev/stdin $@.tmp
+	  genePredToFakePsl -chromSize=${xspecies_chromsizes} no /dev/stdin $@.tmp /dev/null
 	mv -f $@.tmp $@
 
 ${xspecies_cat_bb}:

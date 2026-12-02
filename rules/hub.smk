@@ -119,8 +119,8 @@ rule hub_deco_bigbed:
         deco_as=lambda w: get_annot_source(w.annots).deco_as_path,
     run:
         with timed("hub_deco_bigbed"):
-            shell("bedToBigBed -type=bed12+ -as={params.deco_as} -tab {input.sizes}"
-                  " {input.bed} {output.bb}")
+            shell("bedToBigBed -type=bed12+ -as={params.deco_as} -tab {input.bed}"
+                  " {input.sizes} {output.bb}")
 
 rule hub_gene_names:
     """the gene symbol and transcript type tables genePredToBigGenePred takes"""
@@ -149,15 +149,16 @@ rule hub_gene_bigbed:
     output:
         bb=P.hub_gene_bb.template,
     params:
-        bed=lambda w, output: str(output.bb) + ".bed.tmp",
+        bed=lambda w: P.hub_gene_bed(asm=w.asm, gs=w.gs),
         big_gp_as=BIG_GENE_PRED_AS,
     run:
         with timed("hub_gene_bigbed"):
+            fileOps.ensureFileDir(params.bed)
             shell("genePredToBigGenePred -geneNames={input.names} -geneType={input.types}"
                   " {input.gp} /dev/stdout | sort -k1,1 -k2,2n > {params.bed}")
             shell("bedToBigBed -type=bed12+8 -tab -as={params.big_gp_as}"
-                  " -extraIndex=name,name2,geneName,geneName2 {input.sizes}"
-                  " {params.bed} {output.bb}")
+                  " -extraIndex=name,name2,geneName,geneName2 {params.bed}"
+                  " {input.sizes} {output.bb}")
             shell("rm -f {params.bed}")
 
 rule hub_trackdb:
